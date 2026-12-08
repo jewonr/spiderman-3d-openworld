@@ -1,0 +1,2837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>스파이더맨 3D 오픈월드: 궁극의 거미줄총 프로젝트</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050811;
+            font-family: 'Noto Sans KR', sans-serif;
+            color: #ffffff;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .hud-font {
+            font-family: 'Orbitron', 'Noto Sans KR', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(10, 16, 32, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .spidey-gradient {
+            background: linear-gradient(135deg, #e11d48 0%, #991b1b 55%, #1d4ed8 100%);
+        }
+        .immortal-glow {
+            text-shadow: 0 0 12px rgba(250, 204, 21, 0.8), 0 0 24px rgba(244, 63, 94, 0.6);
+        }
+        /* Custom Scrollbar for Lab Modal */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+        ::-webkit-scrollbar-thumb { background: #e11d48; border-radius: 9999px; }
+    </style>
+</head>
+<body>
+    <!-- 3D WebGL Viewport -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- CENTER CROSSHAIR -->
+    <div id="crosshair" class="fixed inset-0 pointer-events-none flex items-center justify-center z-10">
+        <div class="relative w-8 h-8 flex items-center justify-center">
+            <div class="w-1.5 h-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_#67e8f9]"></div>
+            <div class="absolute inset-0 border border-rose-400/60 rounded-full scale-75"></div>
+        </div>
+    </div>
+
+    <!-- TOP LEFT: Immortal Spider-Man Status & Ultimate Web Gun Mission -->
+    <div class="fixed top-2.5 left-2.5 sm:top-4 sm:left-4 z-20 flex flex-col gap-1.5 sm:gap-2 pointer-events-none max-w-[58vw] sm:max-w-none">
+        <!-- Immortal Status -->
+        <div class="glass-panel rounded-2xl p-2.5 sm:p-3.5 sm:min-w-[285px] border-l-4 border-l-rose-600">
+            <div class="flex items-center justify-between gap-1 mb-0.5 sm:mb-1">
+                <span class="text-[10px] sm:text-xs font-bold tracking-wider text-rose-400 uppercase truncate">SPIDER-SUIT // 불사신</span>
+                <span class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-400/50 rounded-full shrink-0">IMMORTAL</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+                <div class="text-base sm:text-2xl font-black hud-font text-amber-300 immortal-glow">HP ∞ (무적)</div>
+                <div class="hidden sm:block text-xs text-cyan-300 font-bold">낙하·피격 피해 0%</div>
+            </div>
+            <div class="w-full h-1.5 sm:h-2 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                <div class="h-full w-full bg-gradient-to-r from-rose-500 via-amber-400 to-cyan-400 animate-pulse"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-1 sm:gap-2 mt-2 pt-1.5 border-t border-white/10 text-center">
+                <div>
+                    <div class="text-[9px] sm:text-[10px] text-slate-400">속도</div>
+                    <div id="hud-speed" class="text-xs sm:text-sm font-black hud-font text-white">0 km/h</div>
+                </div>
+                <div>
+                    <div class="text-[9px] sm:text-[10px] text-slate-400">고도</div>
+                    <div id="hud-altitude" class="text-xs sm:text-sm font-black hud-font text-cyan-300">0 m</div>
+                </div>
+                <div>
+                    <div class="text-[9px] sm:text-[10px] text-slate-400">제압 악당</div>
+                    <div id="hud-score" class="text-xs sm:text-sm font-black hud-font text-rose-400">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN MISSION HUD: Craft Ultimate Web Gun & Custom Web Grenade -->
+        <div id="mission-panel" class="glass-panel rounded-2xl p-2.5 sm:p-3.5 sm:min-w-[295px] border-l-4 border-l-amber-400">
+            <div class="flex items-center justify-between gap-1 mb-1">
+                <span class="text-[10px] sm:text-[11px] font-black tracking-wider text-amber-300 uppercase truncate">🎯 목표 1: 궁극의 거미줄총 제작</span>
+                <span id="mission-badge" class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 rounded-full shrink-0">수집 중</span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] sm:text-xs font-black mb-1">
+                <span class="text-slate-300">테크 부품 (악당/비콘)</span>
+                <span id="hud-parts" class="text-amber-300 hud-font">0 / 3</span>
+            </div>
+            <div class="w-full h-2 sm:h-2.5 bg-slate-900 rounded-full overflow-hidden border border-white/10">
+                <div id="hud-parts-bar" class="h-full w-0 bg-gradient-to-r from-amber-400 to-cyan-400 transition-all duration-300"></div>
+            </div>
+            <div class="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between text-[10px] sm:text-[11px]">
+                <span class="text-slate-400 hidden sm:inline">장착 무기:</span>
+                <span id="hud-weapon-name" class="font-black text-white truncate">기본 손목 웹 슈터</span>
+            </div>
+            <div class="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between gap-1">
+                <span class="text-[10px] sm:text-[11px] font-black text-emerald-300 truncate">💣 목표 2: 새 수류탄 개발</span>
+                <span id="grenade-mission-badge" class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 rounded-full shrink-0">연구소(TAB)</span>
+            </div>
+        </div>
+
+        <!-- REAL-TIME VILLAIN TRACKER HUD -->
+        <div id="villain-tracker" class="glass-panel rounded-2xl p-2 sm:p-3 sm:min-w-[295px] border-l-4 border-l-rose-500 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <div class="text-[9px] sm:text-[10px] font-black text-rose-400 tracking-wider uppercase">📡 실시간 악당 위치 추적기</div>
+                <div id="tracker-villain-name" class="text-xs sm:text-sm font-black text-white truncate">탐색 중...</div>
+                <div id="tracker-villain-dist" class="text-[10px] sm:text-xs font-bold text-amber-300 hud-font">거리 계산 중</div>
+            </div>
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-950/90 border border-rose-500/50 flex items-center justify-center shrink-0 shadow-inner">
+                <span id="tracker-arrow" class="text-rose-400 text-lg sm:text-xl font-black transition-transform duration-75 inline-block">▲</span>
+            </div>
+        </div>
+
+        <!-- Status Toast Banner -->
+        <div id="toast-banner" class="glass-panel rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold text-cyan-200 border-l-4 border-l-cyan-400 opacity-0 transition-opacity duration-300">
+            네이버 거리뷰 터치 이동 활성화됨
+        </div>
+    </div>
+
+    <!-- TOP RIGHT: 3D Camera Mode, Sky Preset, Audio, Lab & Mini Radar -->
+    <div class="fixed top-2.5 right-2.5 sm:top-4 sm:right-4 z-20 flex flex-col items-end gap-1.5 sm:gap-2">
+        <div class="flex flex-wrap justify-end items-center gap-1.5 sm:gap-2 max-w-[40vw] sm:max-w-none">
+            <button id="btn-camera-toggle" class="glass-panel hover:bg-slate-800/90 active:scale-95 transition px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1 border border-cyan-400/50 text-cyan-200 cursor-pointer">
+                <span id="cam-icon">🎥</span>
+                <span id="cam-label">3인칭 3D</span>
+                <span class="hidden sm:inline bg-black/40 px-1 py-0.5 rounded text-[10px] text-amber-300">C</span>
+            </button>
+            <button id="btn-time-toggle" class="glass-panel hover:bg-slate-800/90 active:scale-95 transition px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1 cursor-pointer">
+                <span id="time-icon">🌆</span>
+                <span id="time-label" class="hidden sm:inline">노을빛 뉴욕</span>
+                <span class="hidden sm:inline bg-black/40 px-1 py-0.5 rounded text-[10px] text-cyan-300">T</span>
+            </button>
+            <button id="btn-sound-toggle" class="glass-panel hover:bg-slate-800/90 active:scale-95 transition px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold cursor-pointer">
+                🔊
+            </button>
+            <button id="btn-open-lab" class="spidey-gradient hover:brightness-110 active:scale-95 transition px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black shadow-lg shadow-rose-600/30 border border-white/20 flex items-center gap-1 cursor-pointer">
+                <span>🧪 연구소</span>
+                <span class="hidden sm:inline bg-black/40 px-1.5 py-0.5 rounded text-[10px]">TAB</span>
+            </button>
+        </div>
+
+        <!-- Mini Radar -->
+        <div class="glass-panel rounded-2xl p-1.5 sm:p-2 flex flex-col items-center">
+            <canvas id="radar-canvas" width="110" height="110" class="w-[90px] h-[90px] sm:w-[130px] sm:h-[130px] rounded-xl bg-slate-950/80"></canvas>
+            <div class="text-[9px] sm:text-[10px] text-slate-300 mt-1 flex flex-wrap justify-center gap-1.5 max-w-[135px]">
+                <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block"></span>나</span>
+                <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>집</span>
+                <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 inline-block"></span>악당</span>
+                <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-sky-300 inline-block"></span>조력자</span>
+                <span class="flex items-center gap-0.5"><span class="w-1.5 h-1.5 rounded-full bg-orange-400 inline-block"></span>방해꾼</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MOBILE & TOUCH THUMB ACTION PAD -->
+    <div class="fixed bottom-24 sm:bottom-28 right-3 sm:right-5 z-20 flex flex-col gap-2 pointer-events-auto">
+        <div class="flex items-center justify-end gap-2">
+            <button id="btn-mobile-grenade" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full glass-panel border-2 border-emerald-400/70 bg-emerald-950/75 active:scale-90 transition flex flex-col items-center justify-center shadow-lg shadow-emerald-500/25 cursor-pointer">
+                <span class="text-lg sm:text-xl leading-none">💣</span>
+                <span class="text-[10px] font-black text-emerald-300 mt-0.5">수류탄</span>
+            </button>
+            <button id="btn-mobile-shoot" class="w-16 h-16 sm:w-18 sm:h-18 rounded-full glass-panel border-2 border-amber-400 bg-amber-950/80 active:scale-90 transition flex flex-col items-center justify-center shadow-lg shadow-amber-500/30 cursor-pointer">
+                <span class="text-xl sm:text-2xl leading-none">🔫</span>
+                <span class="text-[10px] font-black text-amber-300 mt-0.5">거미줄총</span>
+            </button>
+        </div>
+        <div class="flex items-center justify-end gap-2">
+            <button id="btn-mobile-jump" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full glass-panel border-2 border-sky-400/70 bg-sky-950/75 active:scale-90 transition flex flex-col items-center justify-center shadow-lg shadow-sky-500/25 cursor-pointer">
+                <span class="text-lg sm:text-xl leading-none">⬆️</span>
+                <span class="text-[10px] font-black text-sky-300 mt-0.5">점프</span>
+            </button>
+            <button id="btn-mobile-swing" class="w-16 h-16 sm:w-18 sm:h-18 rounded-full spidey-gradient border-2 border-white/60 active:scale-90 transition flex flex-col items-center justify-center shadow-xl shadow-rose-600/40 cursor-pointer">
+                <span class="text-xl sm:text-2xl leading-none">🕸️</span>
+                <span class="text-[10px] font-black text-white mt-0.5">웹 스윙</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- BOTTOM CENTER: Custom Web-Grenade Slots & Street View / Keyboard Guide -->
+    <div class="fixed bottom-2.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 w-full max-w-4xl px-2.5 sm:px-4 pointer-events-none">
+        <div id="grenade-slots" class="glass-panel rounded-2xl p-1.5 sm:p-2 flex flex-wrap justify-center items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <!-- Populated dynamically -->
+        </div>
+
+        <div class="glass-panel rounded-xl px-3 py-1 text-[10px] sm:text-[11px] text-slate-200 flex flex-wrap justify-center gap-x-3 gap-y-0.5">
+            <span>👆 <b class="text-cyan-300">화면 드래그</b> 360° 시점회전</span>
+            <span>🏠 <b class="text-emerald-300">피터의 집</b> 직접 걸어서 출입 가능</span>
+            <span class="hidden md:inline"><b class="text-cyan-400">WASD/방향키</b> 이동</span>
+            <span class="hidden md:inline"><b class="text-rose-400">E</b> 웹스윙 · <b class="text-yellow-300">Backspace</b> 거미줄 발사 · <b class="text-emerald-400">G</b> 수류탄</span>
+        </div>
+    </div>
+
+    <!-- START OVERLAY -->
+    <div id="start-overlay" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-8 text-center border-2 border-rose-500/40 relative overflow-hidden my-auto">
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-rose-600/20 rounded-full blur-3xl"></div>
+            <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-blue-600/20 rounded-full blur-3xl"></div>
+
+            <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] sm:text-xs font-black mb-2.5">
+                📱 모바일 터치(네이버 거리뷰 이동) + 3D 입체 모드 완비
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black tracking-tight mb-2 bg-gradient-to-r from-white via-rose-200 to-cyan-300 bg-clip-text text-transparent">
+                스파이더맨 3D 오픈월드:<br>궁극의 거미줄총 프로젝트
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+                절대 죽지 않는 <b>무적 스파이더맨(HP ∞)</b>이 되어 광활한 3D 뉴욕 대도시를 누비세요!<br>
+                <b>네이버 거리뷰</b>처럼 <b>화면을 드래그해 360° 둘러보고, 바닥 화살표나 건물을 터치</b>해 이동할 수 있습니다.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-left text-xs mb-5">
+                <div class="bg-white/5 p-2.5 sm:p-3 rounded-xl border border-white/10">
+                    <div class="font-bold text-cyan-300 mb-1">📍 네이버 거리뷰 방식 이동</div>
+                    <div class="text-slate-300 text-[11px]"><b>드래그</b>로 360° 시점 회전! 바닥의 <b>파란 화살표</b>나 원하는 지점을 <b>터치</b>하면 자동 활공·이동!</div>
+                </div>
+                <div class="bg-white/5 p-2.5 sm:p-3 rounded-xl border border-white/10">
+                    <div class="font-bold text-amber-300 mb-1">🔫 궁극의 거미줄총 제작</div>
+                    <div class="text-slate-300 text-[11px]">악당 제압 또는 노란 비콘에서 <b>테크 부품 3개</b>를 모아 <b>연구소</b>에서 조립!</div>
+                </div>
+                <div class="bg-white/5 p-2.5 sm:p-3 rounded-xl border border-white/10">
+                    <div class="font-bold text-rose-400 mb-1">🥽 풀 3D 시점 전환</div>
+                    <div class="text-slate-300 text-[11px]"><b>3인칭 3D · 1인칭 마스크 POV 3D · 적청 입체 3D</b> 모드를 언제든 전환!</div>
+                </div>
+            </div>
+
+            <button id="btn-start-game" class="w-full py-3.5 sm:py-4 rounded-2xl spidey-gradient font-black text-base sm:text-lg tracking-wide shadow-xl shadow-rose-600/40 hover:brightness-110 active:scale-[0.99] transition cursor-pointer">
+                🏙️ 3D 도시로 출동하기 (터치 또는 ENTER)
+            </button>
+        </div>
+    </div>
+
+    <!-- PARKER INDUSTRIES LAB MODAL (Web Gun Crafting + Custom Web-Grenade R&D) -->
+    <div id="lab-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-lg hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="glass-panel max-w-4xl w-full rounded-3xl p-4 sm:p-7 border-2 border-cyan-500/40 my-auto max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+                <div>
+                    <span class="text-[11px] font-black text-cyan-400 tracking-widest uppercase">PARKER INDUSTRIES R&D</span>
+                    <h2 class="text-lg sm:text-2xl font-black text-white">🧪 스파이더 테크 & 거미줄 수류탄 연구소</h2>
+                </div>
+                <button id="btn-close-lab" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs sm:text-sm font-black transition cursor-pointer">
+                    닫기 (ESC)
+                </button>
+            </div>
+
+            <!-- SECTION 1: ULTIMATE WEB GUN CRAFTING -->
+            <div class="bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-cyan-500/15 border border-amber-400/40 rounded-2xl p-4 mb-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-lg">🔫</span>
+                            <h3 class="text-sm sm:text-base font-black text-amber-300">메인 목표: 궁극의 거미줄총 (OMEGA WEB BLASTER)</h3>
+                        </div>
+                        <p class="text-xs text-slate-300">
+                            악당 처치 또는 도시 곳곳의 빛나는 <b>노란 테크 비콘</b>에서 <b>부품 3개</b>를 수집해 초강력 연사 거미줄총을 완성하세요!
+                        </p>
+                        <div class="mt-2 text-xs font-bold text-cyan-300">
+                            보유 테크 부품: <span id="lab-parts-count" class="text-amber-300 text-sm font-black">0 / 3</span>
+                        </div>
+                    </div>
+                    <button id="btn-craft-webgun" class="px-5 py-3 rounded-xl font-black text-xs sm:text-sm bg-amber-500 text-slate-950 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed transition shrink-0 shadow-lg shadow-amber-500/25 cursor-pointer">
+                        🔧 궁극의 거미줄총 제작하기
+                    </button>
+                </div>
+            </div>
+
+            <!-- SECTION 2: CUSTOM WEB-GRENADE RESEARCH & DEVELOPMENT -->
+            <h3 class="text-sm sm:text-base font-black text-cyan-300 mb-3">💣 나만의 새로운 거미줄 수류탄 개발</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Left: Grenade Formula Builder -->
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">수류탄 코드네임</label>
+                        <input id="input-grenade-name" type="text" maxlength="20" value="프로토타입 초중력 수류탄" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">코어 특수 효과 선택</label>
+                        <div id="core-selector" class="grid grid-cols-1 gap-1.5">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+                                <span>폭발 반경</span>
+                                <span id="val-radius" class="text-cyan-300">28m</span>
+                            </label>
+                            <input id="slider-radius" type="range" min="16" max="52" value="28" class="w-full accent-cyan-400">
+                        </div>
+                        <div>
+                            <label class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+                                <span>충격 위력</span>
+                                <span id="val-power" class="text-rose-400">85</span>
+                            </label>
+                            <input id="slider-power" type="range" min="40" max="150" value="85" class="w-full accent-rose-500">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1">장착 슬롯 (1~4)</label>
+                            <select id="select-slot" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-white/15 text-xs text-white">
+                                <option value="0">슬롯 1</option>
+                                <option value="1">슬롯 2</option>
+                                <option value="2">슬롯 3</option>
+                                <option value="3">슬롯 4</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1">에너지 색상</label>
+                            <input id="input-color" type="color" value="#38bdf8" class="w-12 h-8 rounded cursor-pointer bg-transparent border-0">
+                        </div>
+                    </div>
+
+                    <button id="btn-craft-grenade" class="w-full py-3 rounded-xl spidey-gradient font-black text-xs sm:text-sm tracking-wide shadow-lg hover:brightness-110 active:scale-[0.99] transition cursor-pointer">
+                        ⚡ 새 거미줄 수류탄 개발 및 장착
+                    </button>
+                </div>
+
+                <!-- Right: Active Arsenal Preview -->
+                <div class="bg-slate-900/80 rounded-2xl p-4 border border-white/10 flex flex-col justify-between">
+                    <div>
+                        <div class="text-xs font-bold text-slate-300 mb-2">현재 장착된 거미줄 수류탄 무기고 (클릭하여 선택)</div>
+                        <div id="lab-arsenal-list" class="space-y-2">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                    <div class="mt-4 p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-[11px] text-cyan-200 leading-relaxed">
+                        💡 <b>실전 테스트 팁:</b> 연구소를 닫은 뒤 <b>G 키</b> 또는 우측 하단의 <b>💣 수류탄 버튼</b>을 누르면 개발한 수류탄을 즉시 투척해 악당들을 한 번에 제압할 수 있습니다!
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY / GAME CLEAR ENDING OVERLAY -->
+    <div id="ending-overlay" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xl hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 text-center border-2 border-amber-400/70 relative overflow-hidden my-auto shadow-2xl shadow-amber-500/20">
+            <div class="absolute -top-24 -left-24 w-52 h-52 bg-amber-500/20 rounded-full blur-3xl"></div>
+            <div class="absolute -bottom-24 -right-24 w-52 h-52 bg-rose-600/25 rounded-full blur-3xl"></div>
+
+            <div class="inline-block px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300 text-amber-300 text-xs font-black tracking-widest uppercase mb-3">
+                🏆 MISSION COMPLETE // GAME CLEAR
+            </div>
+            <h2 class="text-2xl sm:text-4xl font-black mb-3 bg-gradient-to-r from-amber-200 via-white to-cyan-300 bg-clip-text text-transparent">
+                궁극의 거미줄총 완성!<br>뉴욕의 진정한 영웅!
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-5">
+                축하합니다! 모든 테크 부품을 모아 <b>궁극의 거미줄총(OMEGA WEB BLASTER)</b>을 완성하고 최종 목표를 달성했습니다!
+            </p>
+
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 bg-slate-900/85 border border-white/15 rounded-2xl p-3.5 mb-6">
+                <div>
+                    <div class="text-[10px] sm:text-xs text-slate-400">제압한 악당</div>
+                    <div id="ending-score" class="text-lg sm:text-2xl font-black hud-font text-rose-400">0명</div>
+                </div>
+                <div>
+                    <div class="text-[10px] sm:text-xs text-slate-400">수집 테크 부품</div>
+                    <div id="ending-parts" class="text-lg sm:text-2xl font-black hud-font text-amber-300">3 / 3</div>
+                </div>
+                <div>
+                    <div class="text-[10px] sm:text-xs text-slate-400">히어로 등급</div>
+                    <div class="text-lg sm:text-2xl font-black hud-font text-cyan-300">S+</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <button id="btn-restart-game" class="flex-1 py-3.5 rounded-2xl spidey-gradient font-black text-sm tracking-wide shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer">
+                    🔄 처음부터 다시 플레이
+                </button>
+                <button id="btn-continue-sandbox" class="flex-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-cyan-400/50 text-cyan-200 font-black text-sm tracking-wide active:scale-95 transition cursor-pointer">
+                    🕸️ 완성된 총으로 자유 탐험 계속
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Canvas roundRect polyfill (older Safari / iPad)
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+            r = Math.min(r, w / 2, h / 2);
+            this.moveTo(x + r, y);
+            this.arcTo(x + w, y, x + w, y + h, r);
+            this.arcTo(x + w, y + h, x, y + h, r);
+            this.arcTo(x, y + h, x, y, r);
+            this.arcTo(x, y, x + w, y, r);
+            this.closePath();
+            return this;
+        };
+    }
+
+    // ============================================================================
+    // 1. GAME STATE, SKY PRESETS, CAMERA MODES & WEB-GRENADE CORES
+    // ============================================================================
+    const CITY_RADIUS = 1350;
+
+    const SKY_PRESETS = [
+        { name: '노을빛 뉴욕', icon: '🌆', skyColor: 0x1e1b4b, fogColor: 0x311042, sunColor: 0xfb7185, ambientColor: 0x64748b },
+        { name: '네온 나이트', icon: '🌃', skyColor: 0x050814, fogColor: 0x090d1f, sunColor: 0x38bdf8, ambientColor: 0x334155 },
+        { name: '맑은 대낮', icon: '☀️', skyColor: 0x38bdf8, fogColor: 0xbae6fd, sunColor: 0xfffbeb, ambientColor: 0x94a3b8 }
+    ];
+
+    const CAMERA_MODES = [
+        { name: '3인칭 3D', icon: '🎥', toast: '🎥 3인칭 다이내믹 3D 시점' },
+        { name: '1인칭 POV', icon: '🥽', toast: '🥽 1인칭 스파이더맨 마스크 POV 3D 시점' },
+        { name: '입체 3D', icon: '🕶️', toast: '🕶️ 양안 적청 입체 3D 모드 활성화' }
+    ];
+
+    const GRENADE_CORES = [
+        { id: 'gravity', name: '🌀 중력 블랙홀 코어', desc: '주변 악당들을 폭발 중심으로 강하게 끌어당겨 포박합니다.', defaultColor: '#a855f7' },
+        { id: 'tesla', name: '⚡ 테슬라 연쇄 감전 코어', desc: '고압 거미줄 전류로 넓은 범위의 악당에게 지속 피해를 입힙니다.', defaultColor: '#38bdf8' },
+        { id: 'cryo', name: '❄️ 절대영도 빙결 거미줄', desc: '악당들을 즉시 얼려 움직임을 완전히 봉쇄합니다.', defaultColor: '#67e8f9' },
+        { id: 'webtrap', name: '🕸️ 초고밀도 거미줄 포박탄', desc: '거대한 거미줄 그물을 펼쳐 적의 이동을 차단합니다.', defaultColor: '#f8fafc' },
+        { id: 'nova', name: '💥 초신성 웹 노바 코어', desc: '강력한 충격파로 악당들에게 치명적인 폭발 피해를 줍니다.', defaultColor: '#f43f5e' }
+    ];
+
+    const GAME = {
+        started: false,
+        isLabOpen: false,
+        isEndingOpen: false,
+        skyIndex: 0,
+        cameraMode: 0,
+        score: 0,
+        techParts: 0,
+        requiredParts: 3,
+        webGunCrafted: false,
+        grenadeCrafted: false,
+        selectedCoreId: 'gravity',
+        activeSlot: 0,
+        arsenal: [
+            { name: '중력 블랙홀 수류탄', core: 'gravity', radius: 28, power: 85, color: '#a855f7' },
+            { name: '테슬라 연쇄 감전탄', core: 'tesla', radius: 32, power: 95, color: '#38bdf8' },
+            { name: '절대영도 빙결 거미줄', core: 'cryo', radius: 26, power: 70, color: '#67e8f9' },
+            { name: '초신성 웹 노바탄', core: 'nova', radius: 35, power: 120, color: '#f43f5e' }
+        ]
+    };
+
+    let toastTimeout = null;
+    function showToast(msg) {
+        const banner = document.getElementById('toast-banner');
+        if (!banner) return;
+        banner.textContent = msg;
+        banner.style.opacity = '1';
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+            banner.style.opacity = '0';
+        }, 3200);
+    }
+
+    // ============================================================================
+    // 2. PROCEDURAL WEB AUDIO ENGINE (NO EXTERNAL SOUND URLS)
+    // ============================================================================
+    const sfx = {
+        ctx: null,
+        muted: false,
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        },
+        playWebThwip() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(620, now);
+            osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+            gain.gain.setValueAtTime(0.16, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.15);
+        },
+        playWebGun(isUltimate) {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = isUltimate ? 'square' : 'triangle';
+            osc.frequency.setValueAtTime(isUltimate ? 980 : 540, now);
+            osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.13);
+        },
+        playJump() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+            gain.gain.setValueAtTime(0.18, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.19);
+        },
+        playHeroLanding() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.exponentialRampToValueAtTime(28, now + 0.35);
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.36);
+        },
+        playExplosion() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.46);
+        },
+        playChime() {
+            if (this.muted || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                gain.gain.setValueAtTime(0.14, now + idx * 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now + idx * 0.06);
+                osc.stop(now + idx * 0.06 + 0.25);
+            });
+        }
+    };
+
+    // ============================================================================
+    // 3. THREE.JS 3D SCENE, LIGHTING, SKY & METROPOLIS GENERATOR
+    // ============================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(SKY_PRESETS[0].skyColor);
+    scene.fog = new THREE.FogExp2(SKY_PRESETS[0].fogColor, 0.0014);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.2, 2200);
+
+    const ambientLight = new THREE.AmbientLight(SKY_PRESETS[0].ambientColor, 0.85);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(SKY_PRESETS[0].sunColor, 1.25);
+    sunLight.position.set(180, 320, 140);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 900;
+    const dShadow = 260;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    scene.add(sunLight);
+
+    // City Ground & Road Grid
+    const groundMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(CITY_RADIUS * 2.4, CITY_RADIUS * 2.4),
+        new THREE.MeshLambertMaterial({ color: 0x0f172a })
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    const gridHelper = new THREE.GridHelper(CITY_RADIUS * 2, 70, 0x38bdf8, 0x1e293b);
+    gridHelper.position.y = 0.05;
+    scene.add(gridHelper);
+
+    // Volumetric-Style 3D Clouds
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55 });
+    for (let i = 0; i < 36; i++) {
+        const cluster = new THREE.Group();
+        const puffs = 3 + Math.floor(Math.random() * 4);
+        for (let p = 0; p < puffs; p++) {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(14 + Math.random() * 14, 10, 10), cloudMat);
+            puff.position.set((p - 1.5) * 14, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 10);
+            cluster.add(puff);
+        }
+        const a = Math.random() * Math.PI * 2;
+        const r = 120 + Math.random() * 950;
+        cluster.position.set(Math.cos(a) * r, 175 + Math.random() * 95, Math.sin(a) * r);
+        cloudGroup.add(cluster);
+    }
+    scene.add(cloudGroup);
+
+    // Skyscrapers & Skybridges
+    const buildings = [];
+    const buildingPalette = [0x1e293b, 0x0f172a, 0x1e3a5f, 0x27272a, 0x172554];
+    const windowAccentPalette = [0x38bdf8, 0xfacc15, 0xf43f5e, 0xa855f7];
+
+    const blockSpacing = 95;
+    for (let gx = -9; gx <= 9; gx++) {
+        for (let gz = -9; gz <= 9; gz++) {
+            // Keep Spawn Plaza & Peter Parker's House Lot Clear
+            if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1) continue;
+
+            const bx = gx * blockSpacing + (Math.random() - 0.5) * 16;
+            const bz = gz * blockSpacing + (Math.random() - 0.5) * 16;
+            const bw = 26 + Math.random() * 18;
+            const bd = 26 + Math.random() * 18;
+            const bh = 45 + Math.random() * 145;
+
+            const baseColor = buildingPalette[Math.floor(Math.random() * buildingPalette.length)];
+            const bMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(bw, bh, bd),
+                new THREE.MeshLambertMaterial({ color: baseColor })
+            );
+            bMesh.position.set(bx, bh / 2, bz);
+            bMesh.castShadow = true;
+            bMesh.receiveShadow = true;
+            scene.add(bMesh);
+
+            // Glowing Neon Roof Trim
+            const accentColor = windowAccentPalette[Math.floor(Math.random() * windowAccentPalette.length)];
+            const roofTrim = new THREE.Mesh(
+                new THREE.BoxGeometry(bw + 0.6, 1.4, bd + 0.6),
+                new THREE.MeshBasicMaterial({ color: accentColor })
+            );
+            roofTrim.position.set(bx, bh - 0.8, bz);
+            scene.add(roofTrim);
+
+            // Tall Spire on Super-Skyscrapers
+            if (bh > 135) {
+                const spire = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.3, 1.1, 24, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+                );
+                spire.position.set(bx, bh + 12, bz);
+                scene.add(spire);
+            }
+
+            buildings.push({ x: bx, z: bz, halfW: bw / 2, halfD: bd / 2, h: bh });
+        }
+    }
+
+    // ============================================================================
+    // 4. PLAYER STATE, SPIDER-MAN 3D AVATAR & FIRST-PERSON POV RIG
+    // ============================================================================
+    const player = {
+        pos: new THREE.Vector3(0, 0, 12),
+        vel: new THREE.Vector3(0, 0, 0),
+        yaw: 0,
+        pitch: 0.05,
+        grounded: true,
+        isSwinging: false,
+        swingAnchor: new THREE.Vector3(),
+        swingLength: 40,
+        maxFallSpeed: 0,
+        shootCooldown: 0,
+        navTarget: null,
+        navTimer: 0,
+        wasInsideHouse: false
+    };
+
+    const spideyGroup = new THREE.Group();
+    const suitRed = new THREE.MeshLambertMaterial({ color: 0xe11d48 });
+    const suitBlue = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+    const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 0.62), suitRed);
+    torso.position.y = 1.95;
+    torso.castShadow = true;
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), suitRed);
+    head.position.y = 3.02;
+    head.castShadow = true;
+
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.1), eyeWhite);
+    eyeL.position.set(-0.14, 3.05, -0.38);
+    const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.1), eyeWhite);
+    eyeR.position.set(0.14, 3.05, -0.38);
+
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.25, 0.32), suitBlue);
+    leftArm.position.set(-0.76, 1.95, 0);
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.25, 0.32), suitBlue);
+    rightArm.position.set(0.76, 1.95, 0);
+
+    // 3rd-Person Ultimate Web Gun attached to Right Arm
+    const thirdPersonWebGun = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.34, 1.15),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    thirdPersonWebGun.position.set(0, -0.55, -0.45);
+    thirdPersonWebGun.visible = false;
+    rightArm.add(thirdPersonWebGun);
+
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.25, 0.38), suitBlue);
+    leftLeg.position.set(-0.3, 0.65, 0);
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.25, 0.38), suitBlue);
+    rightLeg.position.set(0.3, 0.65, 0);
+
+    spideyGroup.add(torso, head, eyeL, eyeR, leftArm, rightArm, leftLeg, rightLeg);
+    scene.add(spideyGroup);
+
+    // 1st-Person POV Arms & Ultimate Web Gun attached to Camera
+    const fpvRig = new THREE.Group();
+    fpvRig.visible = false;
+    const fpvArmL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.75), suitRed);
+    fpvArmL.position.set(-0.36, -0.28, -0.45);
+    const fpvArmR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.75), suitRed);
+    fpvArmR.position.set(0.36, -0.28, -0.45);
+    const fpvWebGun = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.2, 0.65),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    fpvWebGun.position.set(0.36, -0.2, -0.78);
+    fpvWebGun.visible = false;
+    fpvRig.add(fpvArmL, fpvArmR, fpvWebGun);
+    camera.add(fpvRig);
+    scene.add(camera);
+
+    // Active Web-Swing Line & Anchor Candidate Ring
+    const swingLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const swingWebLine = new THREE.Line(swingLineGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    swingWebLine.visible = false;
+    scene.add(swingWebLine);
+
+    const candidateMarker = new THREE.Mesh(
+        new THREE.RingGeometry(1.4, 2.2, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    candidateMarker.visible = false;
+    scene.add(candidateMarker);
+
+    // ============================================================================
+    // 5. NAVER STREET VIEW 3D GROUND DIRECTION ARROWS & DESTINATION MARKER
+    // ============================================================================
+    const streetViewGroup = new THREE.Group();
+    scene.add(streetViewGroup);
+
+    const streetViewArrows = [];
+    const arrowDirections = [
+        { angle: 0, dist: 7.5 },
+        { angle: Math.PI / 4, dist: 7.5 },
+        { angle: -Math.PI / 4, dist: 7.5 },
+        { angle: Math.PI / 2, dist: 7.5 },
+        { angle: -Math.PI / 2, dist: 7.5 },
+        { angle: Math.PI, dist: 7.5 }
+    ];
+
+    arrowDirections.forEach(cfg => {
+        const arrowHolder = new THREE.Group();
+        arrowHolder.userData = { isStreetArrow: true, angle: cfg.angle, dist: cfg.dist };
+
+        const cone = new THREE.Mesh(
+            new THREE.ConeGeometry(0.85, 1.8, 4),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 })
+        );
+        cone.rotation.x = -Math.PI / 2;
+
+        const pad = new THREE.Mesh(
+            new THREE.RingGeometry(0.95, 1.35, 20),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        pad.rotation.x = -Math.PI / 2;
+
+        arrowHolder.add(cone, pad);
+        streetViewGroup.add(arrowHolder);
+        streetViewArrows.push(arrowHolder);
+    });
+
+    const navMarkerGroup = new THREE.Group();
+    navMarkerGroup.visible = false;
+    const navRingOuter = new THREE.Mesh(
+        new THREE.RingGeometry(1.6, 2.3, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    navRingOuter.rotation.x = -Math.PI / 2;
+    navMarkerGroup.add(navRingOuter);
+    scene.add(navMarkerGroup);
+
+    function setStreetViewDestination(destVec, duration = 2.0) {
+        player.navTarget = destVec.clone();
+        player.navTimer = duration;
+        navMarkerGroup.position.set(destVec.x, Math.max(0.25, destVec.y + 0.25), destVec.z);
+        navMarkerGroup.visible = true;
+    }
+
+    // Crisp 3D Floating Billboard Sign Helper (for Spider House & NPCs)
+    function createFloatingSign(text, bgColor = 'rgba(15, 23, 42, 0.88)', borderColor = '#34d399', textColor = '#ffffff') {
+        const signCanvas = document.createElement('canvas');
+        signCanvas.width = 512;
+        signCanvas.height = 112;
+        const ctx = signCanvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.roundRect(12, 12, 488, 88, 28);
+        ctx.fill();
+
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = borderColor;
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = '900 34px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 256, 58);
+
+        const tex = new THREE.CanvasTexture(signCanvas);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(16, 3.5, 1);
+        return sprite;
+    }
+
+    // ============================================================================
+    // 6. ENTERABLE 3D SPIDER-MAN HOUSE (피터 파커의 집) + ROOF SIGN + NPCs + VILLAINS
+    // ============================================================================
+    const HOUSE = {
+        x: 0,
+        z: -42,
+        width: 22,
+        depth: 20,
+        height: 9.5,
+        doorWidth: 5.2,
+        doorHeight: 5.8
+    };
+
+    const houseGroup = new THREE.Group();
+    houseGroup.position.set(HOUSE.x, 0, HOUSE.z);
+    scene.add(houseGroup);
+
+    // 3D Floating Sign & Sky Beacon above Peter Parker's House
+    const houseSignSprite = createFloatingSign('🏠 피터 파커의 집 (SPIDER HOUSE)', 'rgba(6, 78, 59, 0.92)', '#34d399', '#ecfdf5');
+    houseSignSprite.position.set(0, HOUSE.height + 10.5, 0);
+    houseSignSprite.scale.set(24, 5.2, 1);
+    houseGroup.add(houseSignSprite);
+
+    const houseSkyBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.6, 2.6, 130, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+    );
+    houseSkyBeam.position.set(0, HOUSE.height + 65, 0);
+    houseGroup.add(houseSkyBeam);
+
+    const houseRoofRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.2, 5.2, 32),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
+    );
+    houseRoofRing.rotation.x = -Math.PI / 2;
+    houseRoofRing.position.set(0, HOUSE.height + 6.2, 0);
+    houseGroup.add(houseRoofRing);
+
+    // Warm Wooden Interior Floor & Carpet
+    const houseFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(HOUSE.width, 0.3, HOUSE.depth),
+        new THREE.MeshLambertMaterial({ color: 0x78350f })
+    );
+    houseFloor.position.y = 0.15;
+    houseFloor.receiveShadow = true;
+    houseGroup.add(houseFloor);
+
+    const rug = new THREE.Mesh(
+        new THREE.BoxGeometry(8, 0.08, 6),
+        new THREE.MeshLambertMaterial({ color: 0xbe123c })
+    );
+    rug.position.set(0, 0.32, 0);
+    houseGroup.add(rug);
+
+    // Exterior & Interior Walls (Leaving Front Door Open at +Z facing Spawn Plaza)
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
+    const halfW = HOUSE.width / 2;
+    const halfD = HOUSE.depth / 2;
+    const wallThick = 0.7;
+
+    // Back Wall (-Z)
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(HOUSE.width, HOUSE.height, wallThick), wallMat);
+    backWall.position.set(0, HOUSE.height / 2, -halfD);
+    backWall.castShadow = true;
+    backWall.receiveShadow = true;
+    houseGroup.add(backWall);
+
+    // Left & Right Side Walls (-X, +X)
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, HOUSE.height, HOUSE.depth), wallMat);
+    leftWall.position.set(-halfW, HOUSE.height / 2, 0);
+    leftWall.castShadow = true;
+    houseGroup.add(leftWall);
+
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, HOUSE.height, HOUSE.depth), wallMat);
+    rightWall.position.set(halfW, HOUSE.height / 2, 0);
+    rightWall.castShadow = true;
+    houseGroup.add(rightWall);
+
+    // Front Wall (+Z) split into Left, Right, and Top Header so player can walk straight inside!
+    const sideFrontW = (HOUSE.width - HOUSE.doorWidth) / 2;
+    const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, HOUSE.height, wallThick), wallMat);
+    frontLeft.position.set(-halfW + sideFrontW / 2, HOUSE.height / 2, halfD);
+    frontLeft.castShadow = true;
+    houseGroup.add(frontLeft);
+
+    const frontRight = new THREE.Mesh(new THREE.BoxGeometry(sideFrontW, HOUSE.height, wallThick), wallMat);
+    frontRight.position.set(halfW - sideFrontW / 2, HOUSE.height / 2, halfD);
+    frontRight.castShadow = true;
+    houseGroup.add(frontRight);
+
+    const headerH = HOUSE.height - HOUSE.doorHeight;
+    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(HOUSE.doorWidth, headerH, wallThick), trimMat);
+    frontHeader.position.set(0, HOUSE.doorHeight + headerH / 2, halfD);
+    houseGroup.add(frontHeader);
+
+    // Pitched Roof
+    const roofMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(16.8, 5.5, 4),
+        new THREE.MeshLambertMaterial({ color: 0x991b1b })
+    );
+    roofMesh.position.set(0, HOUSE.height + 2.6, 0);
+    roofMesh.rotation.y = Math.PI / 4;
+    roofMesh.castShadow = true;
+    houseGroup.add(roofMesh);
+
+    // Glowing Welcome Mat & Home Beacon at Front Door
+    const welcomeMat = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.12, 2.4),
+        new THREE.MeshBasicMaterial({ color: 0x34d399 })
+    );
+    welcomeMat.position.set(0, 0.16, halfD + 1.4);
+    houseGroup.add(welcomeMat);
+
+    // Cozy Interior Point Light
+    const houseLight = new THREE.PointLight(0xffedd5, 1.4, 28);
+    houseLight.position.set(0, 7.2, 0);
+    houseGroup.add(houseLight);
+
+    // Interior Furniture: Bed, Web-Shooter Desk & Hologram Monitor, Sofa, Suit Display
+    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 6.2), new THREE.MeshLambertMaterial({ color: 0x451a03 }));
+    bedFrame.position.set(-7.5, 0.7, -5.5);
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 5.8), new THREE.MeshLambertMaterial({ color: 0xe11d48 }));
+    mattress.position.set(-7.5, 1.45, -5.5);
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 1.2), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+    pillow.position.set(-7.5, 1.85, -7.4);
+    houseGroup.add(bedFrame, mattress, pillow);
+
+    // Web-Shooter & Grenade Research Desk inside House
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.8, 2.4), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+    desk.position.set(6.5, 1.0, -7.2);
+    const monitor = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 1.6, 0.2),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    monitor.position.set(6.5, 2.8, -7.6);
+    houseGroup.add(desk, monitor);
+
+    // Sofa & Coffee Table
+    const sofa = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.6, 2.2), new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }));
+    sofa.position.set(6.8, 0.95, 2.5);
+    houseGroup.add(sofa);
+
+    // House Wall Collider Segments (Doors stay completely open for walking inside!)
+    const houseWallColliders = [
+        { x: HOUSE.x, z: HOUSE.z - halfD, halfW: halfW, halfD: wallThick * 0.75, h: HOUSE.height },
+        { x: HOUSE.x - halfW, z: HOUSE.z, halfW: wallThick * 0.75, halfD: halfD, h: HOUSE.height },
+        { x: HOUSE.x + halfW, z: HOUSE.z, halfW: wallThick * 0.75, halfD: halfD, h: HOUSE.height },
+        { x: HOUSE.x - halfW + sideFrontW / 2, z: HOUSE.z + halfD, halfW: sideFrontW / 2, halfD: wallThick * 0.75, h: HOUSE.height },
+        { x: HOUSE.x + halfW - sideFrontW / 2, z: HOUSE.z + halfD, halfW: sideFrontW / 2, halfD: wallThick * 0.75, h: HOUSE.height }
+    ];
+
+    function isPlayerInsideHouse() {
+        return Math.abs(player.pos.x - HOUSE.x) < halfW - 0.5 &&
+               Math.abs(player.pos.z - HOUSE.z) < halfD - 0.5 &&
+               player.pos.y < HOUSE.height;
+    }
+
+    const villains = [];
+    const techBeacons = [];
+    const webProjectiles = [];
+    const activeGrenades = [];
+    const activeFields = [];
+    const shockwaves = [];
+
+    // Authentic Spider-Man Movie Villains
+    const VILLAIN_ARCHETYPES = [
+        { type: 'scorpion', name: '스콜피언 (맥 가간)', color: 0x15803d, accent: 0xa3e635, hp: 125, flyHeight: 0, speed: 15 },
+        { type: 'docock', name: '닥터 옥토퍼스', color: 0x334155, accent: 0xf59e0b, hp: 145, flyHeight: 0, speed: 12 },
+        { type: 'vulture', name: '벌처 (에이드리언 툼즈)', color: 0x1e293b, accent: 0x22c55e, hp: 115, flyHeight: 46, speed: 20 },
+        { type: 'mysterio', name: '미스테리오', color: 0x0f766e, accent: 0xa855f7, hp: 110, flyHeight: 28, speed: 14 },
+        { type: 'goblin', name: '그린 고블린', color: 0x166534, accent: 0x9333ea, hp: 120, flyHeight: 42, speed: 19 },
+        { type: 'sandman', name: '샌드맨 (플린트 마르코)', color: 0xb45309, accent: 0xfde047, hp: 155, flyHeight: 0, speed: 11 },
+        { type: 'electro', name: '일렉트로 (맥스 딜런)', color: 0x0369a1, accent: 0x38bdf8, hp: 140, flyHeight: 54, speed: 17 }
+    ];
+
+    function spawnVillain() {
+        const arch = VILLAIN_ARCHETYPES[Math.floor(Math.random() * VILLAIN_ARCHETYPES.length)];
+        const group = new THREE.Group();
+
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(2.1, 3.0, 1.35),
+            new THREE.MeshLambertMaterial({ color: arch.color, emissive: arch.accent, emissiveIntensity: 0.22 })
+        );
+        body.position.y = 2.0;
+        body.castShadow = true;
+
+        const vHead = new THREE.Mesh(
+            new THREE.SphereGeometry(arch.type === 'mysterio' ? 0.95 : 0.72, 14, 14),
+            new THREE.MeshBasicMaterial({ color: arch.type === 'mysterio' ? 0x67e8f9 : arch.accent })
+        );
+        vHead.position.y = 4.05;
+
+        const aura = new THREE.Mesh(
+            new THREE.RingGeometry(1.8, 2.4, 24),
+            new THREE.MeshBasicMaterial({ color: arch.accent, side: THREE.DoubleSide })
+        );
+        aura.rotation.x = -Math.PI / 2;
+        aura.position.y = 0.2;
+
+        group.add(body, vHead, aura);
+
+        // Movie-Accurate Villain 3D Equipment
+        if (arch.type === 'scorpion') {
+            // Articulated Mechanical Scorpion Tail with Glowing Venom Stinger
+            const tailGroup = new THREE.Group();
+            for (let s = 0; s < 5; s++) {
+                const seg = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.55 - s * 0.05, 0.55 - s * 0.05, 1.05),
+                    new THREE.MeshLambertMaterial({ color: 0x16a34a })
+                );
+                seg.position.set(0, 1.6 + s * 0.85, -1.0 - Math.sin(s * 0.45) * 1.1);
+                seg.rotation.x = -0.35 * s;
+                tailGroup.add(seg);
+            }
+            const stinger = new THREE.Mesh(
+                new THREE.ConeGeometry(0.45, 1.35, 8),
+                new THREE.MeshBasicMaterial({ color: 0xbef264 })
+            );
+            stinger.position.set(0, 5.6, 0.35);
+            stinger.rotation.x = Math.PI * 0.72;
+            tailGroup.add(stinger);
+            group.add(tailGroup);
+        } else if (arch.type === 'docock') {
+            // 4 Mechanical Tentacles
+            const armOffsets = [
+                [-1.6, 3.6, -0.8, 0.5],
+                [1.6, 3.6, -0.8, -0.5],
+                [-1.8, 1.8, -0.6, 0.8],
+                [1.8, 1.8, -0.6, -0.8]
+            ];
+            armOffsets.forEach(([ax, ay, az, rz]) => {
+                const tentacle = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.24, 3.6, 8),
+                    new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+                );
+                tentacle.position.set(ax, ay, az);
+                tentacle.rotation.z = rz;
+                const claw = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.38, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+                );
+                claw.position.set(ax * 1.45, ay + 1.2, az + 0.6);
+                group.add(tentacle, claw);
+            });
+        } else if (arch.type === 'vulture') {
+            // Giant Mechanical Turbine Wings
+            const wingL = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.25, 1.8), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+            wingL.position.set(-2.9, 2.7, -0.4);
+            wingL.rotation.z = 0.22;
+            const wingR = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.25, 1.8), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+            wingR.position.set(2.9, 2.7, -0.4);
+            wingR.rotation.z = -0.22;
+            group.add(wingL, wingR);
+        } else if (arch.type === 'mysterio') {
+            // Emerald Illusion Cape
+            const cape = new THREE.Mesh(
+                new THREE.ConeGeometry(1.75, 3.3, 12),
+                new THREE.MeshLambertMaterial({ color: 0x7e22ce })
+            );
+            cape.position.set(0, 1.9, -0.5);
+            group.add(cape);
+        } else if (arch.type === 'goblin') {
+            // Goblin Glider
+            const glider = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 0.35, 2.2),
+                new THREE.MeshBasicMaterial({ color: 0x9333ea })
+            );
+            glider.position.y = 0.3;
+            group.add(glider);
+        }
+
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 80 + Math.random() * 250;
+        group.position.set(
+            player.pos.x + Math.cos(angle) * dist,
+            arch.flyHeight,
+            player.pos.z + Math.sin(angle) * dist
+        );
+        scene.add(group);
+
+        villains.push({
+            ...arch,
+            maxHp: arch.hp,
+            mesh: group,
+            phase: Math.random() * Math.PI * 2,
+            frozenTimer: 0
+        });
+    }
+
+    function spawnTechBeacon(posOverride = null) {
+        const group = new THREE.Group();
+        const crystal = new THREE.Mesh(
+            new THREE.OctahedronGeometry(2.0, 0),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        crystal.position.y = 3.0;
+
+        const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.4, 1.8, 42, 12, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+        );
+        pillar.position.y = 21;
+
+        group.add(crystal, pillar);
+
+        if (posOverride) {
+            group.position.copy(posOverride);
+            group.position.y = 0;
+        } else {
+            const a = Math.random() * Math.PI * 2;
+            const d = 65 + Math.random() * 240;
+            group.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
+        }
+        scene.add(group);
+        techBeacons.push({ mesh: group, crystal });
+    }
+
+    for (let i = 0; i < 22; i++) {
+        spawnVillain();
+        // Spread villains across the vast metropolis
+        const v = villains[villains.length - 1];
+        const a = (i / 22) * Math.PI * 2 + Math.random() * 0.3;
+        const d = 75 + (i % 5) * 115 + Math.random() * 45;
+        v.mesh.position.set(Math.cos(a) * d, v.flyHeight, Math.sin(a) * d);
+    }
+    for (let i = 0; i < 6; i++) spawnTechBeacon();
+
+    // ============================================================================
+    // 6B. THREE TYPES OF NPCs: HELPERS, HINDERERS & BRAVE NEW YORK CITIZENS
+    // ============================================================================
+    const helperNPCs = [];
+    const hindererNPCs = [];
+    const citizens = [];
+    const citizenThrows = [];
+
+    function spawnHelperNPC(name, shirtColor, x, z) {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(1.15, 1.6, 0.7),
+            new THREE.MeshLambertMaterial({ color: shirtColor })
+        );
+        body.position.y = 1.8;
+        body.castShadow = true;
+
+        const headMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.45, 12, 12),
+            new THREE.MeshLambertMaterial({ color: 0xfde68a })
+        );
+        headMesh.position.y = 3.0;
+
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(1.4, 1.9, 24),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.15;
+
+        const label = createFloatingSign(`🤝 조력자: ${name}`, 'rgba(12, 74, 110, 0.88)', '#38bdf8', '#e0f2fe');
+        label.position.set(0, 4.7, 0);
+        label.scale.set(13, 2.8, 1);
+
+        group.add(body, headMesh, ring, label);
+        group.position.set(x, 0, z);
+        scene.add(group);
+        helperNPCs.push({ name, mesh: group, homeX: x, homeZ: z, angle: Math.random() * Math.PI * 2, cooldown: 0 });
+    }
+
+    function spawnHindererNPC(name, isDrone, x, z) {
+        const group = new THREE.Group();
+        if (isDrone) {
+            const core = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.95, 1),
+                new THREE.MeshLambertMaterial({ color: 0xf97316, emissive: 0x9a3412, emissiveIntensity: 0.4 })
+            );
+            core.position.y = 3.2;
+            const lens = new THREE.Mesh(
+                new THREE.SphereGeometry(0.35, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            lens.position.set(0, 3.2, -0.85);
+            group.add(core, lens);
+        } else {
+            const suit = new THREE.Mesh(
+                new THREE.BoxGeometry(1.2, 1.7, 0.75),
+                new THREE.MeshLambertMaterial({ color: 0x7c2d12 })
+            );
+            suit.position.y = 1.85;
+            const headMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.46, 12, 12),
+                new THREE.MeshLambertMaterial({ color: 0xfed7aa })
+            );
+            headMesh.position.y = 3.1;
+            group.add(suit, headMesh);
+        }
+
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(1.4, 1.9, 24),
+            new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.15;
+
+        const label = createFloatingSign(`📸 방해꾼: ${name}`, 'rgba(124, 45, 18, 0.88)', '#fb923c', '#ffedd5');
+        label.position.set(0, 4.9, 0);
+        label.scale.set(14, 3.0, 1);
+
+        group.add(ring, label);
+        group.position.set(x, 0, z);
+        scene.add(group);
+        hindererNPCs.push({ name, isDrone, mesh: group, cooldown: 0, phase: Math.random() * 6 });
+    }
+
+    function spawnCitizen(x, z) {
+        const jacketColors = [0x64748b, 0x0d9488, 0x4f46e5, 0xd97706, 0xdb2777];
+        const col = jacketColors[Math.floor(Math.random() * jacketColors.length)];
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 1.45, 0.6),
+            new THREE.MeshLambertMaterial({ color: col })
+        );
+        body.position.y = 1.65;
+        const headMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.38, 10, 10),
+            new THREE.MeshLambertMaterial({ color: 0xfde68a })
+        );
+        headMesh.position.y = 2.75;
+        group.add(body, headMesh);
+        group.position.set(x, 0, z);
+        scene.add(group);
+        citizens.push({
+            mesh: group,
+            dirAngle: Math.random() * Math.PI * 2,
+            turnTimer: 2 + Math.random() * 4,
+            throwCooldown: 0
+        });
+    }
+
+    // Spawn Helpers near Plaza & City Avenues
+    spawnHelperNPC('네드 리즈 (가이 인 더 체어)', 0x0284c7, -14, -18);
+    spawnHelperNPC('MJ (미셸 존스)', 0xe11d48, 15, -20);
+    spawnHelperNPC('해피 호건 (스타크 지원)', 0x334155, -26, 28);
+    spawnHelperNPC('네드 & MJ 지원팀', 0x0ea5e9, 85, -75);
+
+    // Spawn Hinderers (J. Jonah Jameson & Daily Bugle Drones)
+    spawnHindererNPC('J. 조나 제임슨', false, 28, 18);
+    spawnHindererNPC('데일리 뷰글 취재 드론', true, -35, -55);
+    spawnHindererNPC('데일리 뷰글 드론 #2', true, 75, 65);
+    spawnHindererNPC('파파라치 취재반', false, -85, 45);
+
+    // Spawn 28 Brave New York Citizens
+    for (let i = 0; i < 28; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = 22 + Math.random() * 340;
+        spawnCitizen(Math.cos(a) * d, Math.sin(a) * d);
+    }
+
+    function findBestSwingAnchor() {
+        const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        let bestAnchor = null;
+        let bestScore = -Infinity;
+
+        for (let i = 0; i < buildings.length; i++) {
+            const b = buildings[i];
+            if (b.h < player.pos.y + 6) continue;
+            const toB = new THREE.Vector3(b.x - player.pos.x, 0, b.z - player.pos.z);
+            const dist = toB.length();
+            if (dist < 18 || dist > 155) continue;
+
+            const align = toB.clone().normalize().dot(forward);
+            if (align < 0.15) continue;
+
+            const score = align * 120 - Math.abs(dist - 68) * 0.7 + b.h * 0.2;
+            if (score > bestScore) {
+                bestScore = score;
+                const sideOffset = new THREE.Vector3(-toB.z, 0, toB.x).normalize().multiplyScalar(b.halfW * 0.8);
+                bestAnchor = new THREE.Vector3(
+                    b.x + sideOffset.x,
+                    Math.min(b.h - 2, Math.max(player.pos.y + 24, b.h * 0.82)),
+                    b.z + sideOffset.z
+                );
+            }
+        }
+        return bestAnchor;
+    }
+
+    function startWebSwing() {
+        const anchor = findBestSwingAnchor() || new THREE.Vector3(
+            player.pos.x - Math.sin(player.yaw) * 58,
+            player.pos.y + 44,
+            player.pos.z - Math.cos(player.yaw) * 58
+        );
+        player.isSwinging = true;
+        player.grounded = false;
+        player.swingAnchor.copy(anchor);
+        player.swingLength = Math.max(18, player.pos.distanceTo(anchor) * 0.92);
+        swingWebLine.visible = true;
+        sfx.playWebThwip();
+
+        if (player.vel.length() < 26) {
+            player.vel.x += -Math.sin(player.yaw) * 24;
+            player.vel.z += -Math.cos(player.yaw) * 24;
+            player.vel.y = Math.max(player.vel.y, 8);
+        }
+    }
+
+    function releaseWebSwing() {
+        if (!player.isSwinging) return;
+        player.isSwinging = false;
+        swingWebLine.visible = false;
+        player.vel.y += 14;
+        player.vel.x *= 1.12;
+        player.vel.z *= 1.12;
+    }
+
+    function performSuperJump() {
+        if (player.isSwinging) releaseWebSwing();
+        player.grounded = false;
+        player.vel.y = 34;
+        player.vel.x += -Math.sin(player.yaw) * 14;
+        player.vel.z += -Math.cos(player.yaw) * 14;
+        sfx.playJump();
+    }
+
+    function performWebZip() {
+        const dir = new THREE.Vector3(
+            -Math.sin(player.yaw) * Math.cos(player.pitch),
+            Math.sin(player.pitch) + 0.18,
+            -Math.cos(player.yaw) * Math.cos(player.pitch)
+        ).normalize();
+        player.isSwinging = false;
+        swingWebLine.visible = false;
+        player.grounded = false;
+        player.vel.copy(dir.multiplyScalar(68));
+        sfx.playWebThwip();
+    }
+
+    function spawnShockwave(pos, maxRadius, colorHex) {
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.8, 2.2, 32),
+            new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.copy(pos);
+        ring.position.y = Math.max(0.3, pos.y + 0.3);
+        scene.add(ring);
+        shockwaves.push({ mesh: ring, age: 0, maxAge: 0.55, maxScale: maxRadius / 2 });
+    }
+
+    function fireWebGun() {
+        if (player.shootCooldown > 0) return;
+        const isUlt = GAME.webGunCrafted;
+        player.shootCooldown = isUlt ? 0.12 : 0.26;
+        sfx.playWebGun(isUlt);
+
+        const aimDir = new THREE.Vector3(
+            -Math.sin(player.yaw) * Math.cos(player.pitch),
+            Math.sin(player.pitch),
+            -Math.cos(player.yaw) * Math.cos(player.pitch)
+        ).normalize();
+
+        // Subtle auto-assist toward nearby villains in front of player
+        for (const v of villains) {
+            const toV = new THREE.Vector3().subVectors(v.mesh.position.clone().add(new THREE.Vector3(0, 2, 0)), player.pos);
+            if (toV.length() < 120 && toV.clone().normalize().dot(aimDir) > 0.88) {
+                aimDir.copy(toV.normalize());
+                break;
+            }
+        }
+
+        const shots = isUlt ? [-0.05, 0, 0.05] : [0];
+        shots.forEach(spread => {
+            const dir = aimDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), spread);
+            const bolt = new THREE.Mesh(
+                new THREE.SphereGeometry(isUlt ? 0.65 : 0.42, 8, 8),
+                new THREE.MeshBasicMaterial({ color: isUlt ? 0xfacc15 : 0x38bdf8 })
+            );
+            bolt.position.copy(player.pos).add(new THREE.Vector3(0, 2.2, 0)).addScaledVector(dir, 2.2);
+            scene.add(bolt);
+            webProjectiles.push({
+                mesh: bolt,
+                vel: dir.multiplyScalar(isUlt ? 155 : 115),
+                damage: isUlt ? 45 : 25,
+                life: 1.6,
+                isUlt
+            });
+        });
+    }
+
+    function throwEquippedWebGrenade() {
+        const formula = GAME.arsenal[GAME.activeSlot];
+        if (!formula) return;
+        sfx.playWebThwip();
+
+        const dir = new THREE.Vector3(
+            -Math.sin(player.yaw) * Math.cos(player.pitch),
+            Math.max(0.15, Math.sin(player.pitch) + 0.25),
+            -Math.cos(player.yaw) * Math.cos(player.pitch)
+        ).normalize();
+
+        const orb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.75, 12, 12),
+            new THREE.MeshBasicMaterial({ color: formula.color })
+        );
+        orb.position.copy(player.pos).add(new THREE.Vector3(0, 2.4, 0));
+        scene.add(orb);
+
+        activeGrenades.push({
+            mesh: orb,
+            vel: dir.multiplyScalar(58).add(player.vel.clone().multiplyScalar(0.35)),
+            formula,
+            timer: 1.35
+        });
+    }
+
+    function detonateWebGrenade(pos, formula) {
+        sfx.playExplosion();
+        spawnShockwave(pos, formula.radius, formula.color);
+
+        const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(formula.radius, 20, 16),
+            new THREE.MeshBasicMaterial({
+                color: formula.color,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.55
+            })
+        );
+        dome.position.copy(pos);
+        scene.add(dome);
+
+        activeFields.push({
+            mesh: dome,
+            pos: pos.clone(),
+            formula,
+            life: 4.0
+        });
+    }
+
+    function damageVillain(villain, amount) {
+        villain.hp -= amount;
+        if (villain.hp <= 0) {
+            const idx = villains.indexOf(villain);
+            if (idx !== -1) {
+                spawnShockwave(villain.mesh.position, 18, 0xfacc15);
+                spawnTechBeacon(villain.mesh.position);
+                scene.remove(villain.mesh);
+                villains.splice(idx, 1);
+                GAME.score += 1;
+                document.getElementById('hud-score').textContent = GAME.score;
+                showToast(`💥 ${villain.name} 제압 완료! 테크 부품이 드롭되었습니다!`);
+                setTimeout(spawnVillain, 2500);
+            }
+        }
+    }
+
+    // ============================================================================
+    // 8. LAB UI, MISSION HUD & CAMERA / SKY TOGGLES
+    // ============================================================================
+    function updateMissionHUD() {
+        const partsStr = `${Math.min(GAME.techParts, GAME.requiredParts)} / ${GAME.requiredParts}`;
+        document.getElementById('hud-parts').textContent = partsStr;
+        document.getElementById('lab-parts-count').textContent = `${GAME.techParts} / ${GAME.requiredParts}`;
+        const pct = Math.min(100, (GAME.techParts / GAME.requiredParts) * 100);
+        document.getElementById('hud-parts-bar').style.width = `${pct}%`;
+
+        const craftBtn = document.getElementById('btn-craft-webgun');
+        if (GAME.webGunCrafted) {
+            document.getElementById('mission-badge').textContent = '제작 완료!';
+            document.getElementById('mission-badge').className = 'px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black bg-amber-500/30 text-amber-300 border border-amber-400 rounded-full shrink-0';
+            document.getElementById('hud-weapon-name').textContent = '🔫 궁극의 거미줄총 (3연발 오메가)';
+            document.getElementById('hud-weapon-name').className = 'font-black text-amber-300 truncate';
+            craftBtn.disabled = true;
+            craftBtn.textContent = '✅ 궁극의 거미줄총 장착 완료';
+            thirdPersonWebGun.visible = true;
+            fpvWebGun.visible = GAME.cameraMode === 1;
+        } else {
+            craftBtn.disabled = GAME.techParts < GAME.requiredParts;
+            if (GAME.techParts >= GAME.requiredParts) {
+                document.getElementById('mission-badge').textContent = '제작 가능!';
+                showToast('🎉 부품 3개 수집 완료! 연구소(TAB)에서 궁극의 거미줄총을 제작하세요!');
+            }
+        }
+    }
+
+    function renderGrenadeSlots() {
+        const container = document.getElementById('grenade-slots');
+        container.innerHTML = '';
+        GAME.arsenal.forEach((g, idx) => {
+            const active = idx === GAME.activeSlot;
+            const btn = document.createElement('button');
+            btn.className = `px-2.5 py-1.5 rounded-xl text-left transition flex items-center gap-1.5 cursor-pointer border ${
+                active ? 'bg-slate-800 border-cyan-400 shadow-md shadow-cyan-500/20 scale-105' : 'bg-slate-950/70 border-white/10 opacity-80 hover:opacity-100'
+            }`;
+            btn.innerHTML = `
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${g.color}"></span>
+                <span class="text-[10px] sm:text-xs font-black text-white truncate max-w-[92px] sm:max-w-[130px]">[${idx + 1}] ${g.name}</span>
+            `;
+            btn.onclick = () => {
+                GAME.activeSlot = idx;
+                renderGrenadeSlots();
+            };
+            container.appendChild(btn);
+        });
+    }
+
+    function renderLabUI() {
+        const coreBox = document.getElementById('core-selector');
+        coreBox.innerHTML = '';
+        GRENADE_CORES.forEach(c => {
+            const selected = c.id === GAME.selectedCoreId;
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = `p-2.5 rounded-xl text-left border transition cursor-pointer ${
+                selected ? 'bg-cyan-950/60 border-cyan-400' : 'bg-slate-950/70 border-white/10 hover:border-white/30'
+            }`;
+            item.innerHTML = `
+                <div class="text-xs font-black text-white">${c.name}</div>
+                <div class="text-[11px] text-slate-400">${c.desc}</div>
+            `;
+            item.onclick = () => {
+                GAME.selectedCoreId = c.id;
+                document.getElementById('input-color').value = c.defaultColor;
+                renderLabUI();
+            };
+            coreBox.appendChild(item);
+        });
+
+        const arsenalList = document.getElementById('lab-arsenal-list');
+        arsenalList.innerHTML = '';
+        GAME.arsenal.forEach((g, idx) => {
+            const card = document.createElement('div');
+            card.className = `p-2.5 rounded-xl border flex items-center justify-between cursor-pointer ${
+                idx === GAME.activeSlot ? 'bg-slate-800 border-cyan-400' : 'bg-slate-950/70 border-white/10'
+            }`;
+            card.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full" style="background:${g.color}"></span>
+                    <div>
+                        <div class="text-xs font-black text-white">슬롯 ${idx + 1}: ${g.name}</div>
+                        <div class="text-[10px] text-slate-400">반경 ${g.radius}m · 위력 ${g.power}</div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-bold text-cyan-300">${idx === GAME.activeSlot ? '장착됨' : '선택'}</span>
+            `;
+            card.onclick = () => {
+                GAME.activeSlot = idx;
+                renderGrenadeSlots();
+                renderLabUI();
+            };
+            arsenalList.appendChild(card);
+        });
+    }
+
+    const labModal = document.getElementById('lab-modal');
+    function toggleLab(forceState = null) {
+        GAME.isLabOpen = forceState !== null ? forceState : !GAME.isLabOpen;
+        if (GAME.isLabOpen) {
+            labModal.classList.remove('hidden');
+            labModal.classList.add('flex');
+            updateMissionHUD();
+            renderLabUI();
+        } else {
+            labModal.classList.add('hidden');
+            labModal.classList.remove('flex');
+        }
+    }
+
+    document.getElementById('btn-open-lab').addEventListener('click', () => toggleLab(true));
+    document.getElementById('btn-close-lab').addEventListener('click', () => toggleLab(false));
+
+    document.getElementById('slider-radius').addEventListener('input', (e) => {
+        document.getElementById('val-radius').textContent = `${e.target.value}m`;
+    });
+    document.getElementById('slider-power').addEventListener('input', (e) => {
+        document.getElementById('val-power').textContent = e.target.value;
+    });
+
+    document.getElementById('btn-craft-webgun').addEventListener('click', () => {
+        if (GAME.techParts >= GAME.requiredParts && !GAME.webGunCrafted) {
+            GAME.webGunCrafted = true;
+            sfx.playChime();
+            updateMissionHUD();
+            toggleLab(false);
+
+            // Show Game Clear Ending Screen
+            GAME.isEndingOpen = true;
+            document.getElementById('ending-score').textContent = `${GAME.score}명`;
+            document.getElementById('ending-parts').textContent = `${GAME.techParts} / ${GAME.requiredParts}`;
+            const endingOverlay = document.getElementById('ending-overlay');
+            endingOverlay.classList.remove('hidden');
+            endingOverlay.classList.add('flex');
+        }
+    });
+
+    document.getElementById('btn-restart-game').addEventListener('click', () => {
+        window.location.reload();
+    });
+
+    document.getElementById('btn-continue-sandbox').addEventListener('click', () => {
+        GAME.isEndingOpen = false;
+        const endingOverlay = document.getElementById('ending-overlay');
+        endingOverlay.classList.add('hidden');
+        endingOverlay.classList.remove('flex');
+        showToast('🔫 궁극의 거미줄총(3연발 오메가)으로 자유롭게 도시를 누비세요!');
+    });
+
+    document.getElementById('btn-craft-grenade').addEventListener('click', () => {
+        const name = document.getElementById('input-grenade-name').value.trim() || '커스텀 거미줄 수류탄';
+        const radius = parseInt(document.getElementById('slider-radius').value, 10);
+        const power = parseInt(document.getElementById('slider-power').value, 10);
+        const slot = parseInt(document.getElementById('select-slot').value, 10);
+        const color = document.getElementById('input-color').value;
+
+        GAME.arsenal[slot] = { name, core: GAME.selectedCoreId, radius, power, color };
+        GAME.activeSlot = slot;
+        GAME.grenadeCrafted = true;
+        const gBadge = document.getElementById('grenade-mission-badge');
+        if (gBadge) {
+            gBadge.textContent = '개발 완료!';
+            gBadge.className = 'px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black bg-amber-500/30 text-amber-300 border border-amber-400 rounded-full shrink-0';
+        }
+        sfx.playChime();
+        renderGrenadeSlots();
+        renderLabUI();
+        showToast(`💣 [${name}] 새 수류탄 개발 완료! 목표 2 달성!`);
+    });
+
+    function cycleCameraMode() {
+        GAME.cameraMode = (GAME.cameraMode + 1) % CAMERA_MODES.length;
+        const m = CAMERA_MODES[GAME.cameraMode];
+        document.getElementById('cam-icon').textContent = m.icon;
+        document.getElementById('cam-label').textContent = m.name;
+
+        const isFpv = GAME.cameraMode === 1;
+        spideyGroup.visible = !isFpv;
+        fpvRig.visible = isFpv;
+        fpvWebGun.visible = isFpv && GAME.webGunCrafted;
+        canvas.style.filter = 'none';
+        showToast(m.toast);
+    }
+
+    document.getElementById('btn-camera-toggle').addEventListener('click', cycleCameraMode);
+
+    function cycleSkyPreset() {
+        GAME.skyIndex = (GAME.skyIndex + 1) % SKY_PRESETS.length;
+        const p = SKY_PRESETS[GAME.skyIndex];
+        scene.background.setHex(p.skyColor);
+        scene.fog.color.setHex(p.fogColor);
+        sunLight.color.setHex(p.sunColor);
+        ambientLight.color.setHex(p.ambientColor);
+        document.getElementById('time-icon').textContent = p.icon;
+        document.getElementById('time-label').textContent = p.name;
+    }
+
+    document.getElementById('btn-time-toggle').addEventListener('click', cycleSkyPreset);
+
+    document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
+        sfx.muted = !sfx.muted;
+        e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+    });
+
+    // ============================================================================
+    // 9. NAVER STREET VIEW TOUCH + MOBILE THUMB PAD + KEYBOARD CONTROLS
+    // ============================================================================
+    const startOverlay = document.getElementById('start-overlay');
+    function startGame() {
+        if (GAME.started) return;
+        GAME.started = true;
+        sfx.init();
+        startOverlay.classList.add('hidden');
+        updateMissionHUD();
+        renderGrenadeSlots();
+        showToast('👆 화면 드래그로 360° 회전, 바닥 화살표나 건물을 터치해 이동하세요!');
+    }
+
+    document.getElementById('btn-start-game').addEventListener('click', startGame);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    function handleStreetViewTap(clientX, clientY) {
+        if (!GAME.started || GAME.isLabOpen) return;
+
+        pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
+        pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        // 1. Tap on 3D Naver Street View Ground Direction Arrow
+        const arrowHits = raycaster.intersectObjects(streetViewArrows, true);
+        if (arrowHits.length > 0) {
+            let obj = arrowHits[0].object;
+            while (obj && !obj.userData.isStreetArrow) obj = obj.parent;
+            if (obj) {
+                const moveAngle = player.yaw + obj.userData.angle;
+                const stepDist = 44;
+                const dest = new THREE.Vector3(
+                    player.pos.x - Math.sin(moveAngle) * stepDist,
+                    player.pos.y,
+                    player.pos.z - Math.cos(moveAngle) * stepDist
+                );
+                setStreetViewDestination(dest, 1.9);
+                sfx.playJump();
+                showToast('📍 거리뷰 화살표 방향으로 이동합니다!');
+                return;
+            }
+        }
+
+        // 2. Tap on Villain to Auto-Aim & Fire Web Gun
+        const villainMeshes = villains.map(v => v.mesh);
+        const villainHits = raycaster.intersectObjects(villainMeshes, true);
+        if (villainHits.length > 0) {
+            const hitPt = villainHits[0].point;
+            const toTarget = new THREE.Vector3().subVectors(hitPt, player.pos);
+            player.yaw = Math.atan2(-toTarget.x, -toTarget.z);
+            fireWebGun();
+            showToast('🎯 악당 조준 사격!');
+            return;
+        }
+
+        // 3. Tap anywhere on Ground / City to Glide or Web-Swing there
+        const groundHit = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(groundPlane, groundHit)) {
+            const offset = new THREE.Vector3().subVectors(groundHit, player.pos);
+            offset.y = 0;
+            const dist = offset.length();
+            if (dist > 4) {
+                const clampedDist = Math.min(dist, 98);
+                const dest = player.pos.clone().addScaledVector(offset.normalize(), clampedDist);
+                dest.y = Math.max(0, player.pos.y);
+
+                if (!player.grounded && player.pos.y > 18) {
+                    player.yaw = Math.atan2(-offset.x, -offset.z);
+                    startWebSwing();
+                    setTimeout(() => {
+                        if (player.isSwinging) releaseWebSwing();
+                    }, 750);
+                    showToast('🕸️ 터치한 방향으로 웹 스윙 도약!');
+                } else {
+                    setStreetViewDestination(dest, 2.2);
+                    sfx.playWebThwip();
+                    showToast('📍 터치한 지점으로 거리뷰 이동!');
+                }
+            }
+        }
+    }
+
+    let pointerDown = false;
+    let pointerLastX = 0;
+    let pointerLastY = 0;
+    let pointerMovedDist = 0;
+    let pointerDownTime = 0;
+
+    canvas.addEventListener('pointerdown', (e) => {
+        if (!GAME.started || GAME.isLabOpen) return;
+        sfx.init();
+        pointerDown = true;
+        pointerLastX = e.clientX;
+        pointerLastY = e.clientY;
+        pointerMovedDist = 0;
+        pointerDownTime = performance.now();
+
+        if (e.button === 2) performWebZip();
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!GAME.started || GAME.isLabOpen || !pointerDown) return;
+        const dx = e.clientX - pointerLastX;
+        const dy = e.clientY - pointerLastY;
+        pointerMovedDist += Math.hypot(dx, dy);
+
+        // 360° Naver Street View Panorama Look
+        player.yaw -= dx * 0.0048;
+        player.pitch = Math.max(-1.25, Math.min(1.15, player.pitch - dy * 0.0042));
+
+        pointerLastX = e.clientX;
+        pointerLastY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', (e) => {
+        if (!pointerDown) return;
+        pointerDown = false;
+        const elapsed = performance.now() - pointerDownTime;
+        if (pointerMovedDist < 14 && elapsed < 320 && e.button !== 2) {
+            handleStreetViewTap(e.clientX, e.clientY);
+        }
+    });
+
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Mobile Thumb Action Pad
+    const btnMobileSwing = document.getElementById('btn-mobile-swing');
+    btnMobileSwing.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!GAME.started) return;
+        sfx.init();
+        startWebSwing();
+    });
+    btnMobileSwing.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        if (player.isSwinging) releaseWebSwing();
+    });
+    btnMobileSwing.addEventListener('pointerleave', () => {
+        if (player.isSwinging) releaseWebSwing();
+    });
+
+    document.getElementById('btn-mobile-jump').addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!GAME.started) return;
+        sfx.init();
+        performSuperJump();
+    });
+
+    document.getElementById('btn-mobile-shoot').addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!GAME.started) return;
+        sfx.init();
+        fireWebGun();
+    });
+
+    document.getElementById('btn-mobile-grenade').addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!GAME.started) return;
+        sfx.init();
+        throwEquippedWebGrenade();
+    });
+
+    // Keyboard Support
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (!GAME.started && e.code === 'Enter') {
+            startGame();
+            return;
+        }
+        if (e.code === 'Backspace') {
+            e.preventDefault();
+            if (GAME.started && !GAME.isLabOpen) {
+                sfx.init();
+                fireWebGun();
+            }
+            return;
+        }
+        if (e.code === 'Tab') {
+            e.preventDefault();
+            if (GAME.started) toggleLab();
+            return;
+        }
+        if (e.code === 'Escape' && GAME.isLabOpen) {
+            toggleLab(false);
+            return;
+        }
+        if (!GAME.started || GAME.isLabOpen) return;
+
+        if (e.code === 'Space') {
+            e.preventDefault();
+            performSuperJump();
+        } else if (e.code === 'KeyE' || e.code === 'ShiftLeft') {
+            if (!player.isSwinging) startWebSwing();
+        } else if (e.code === 'KeyF') {
+            performWebZip();
+        } else if (e.code === 'KeyZ') {
+            fireWebGun();
+        } else if (e.code === 'KeyG') {
+            throwEquippedWebGrenade();
+        } else if (e.code === 'KeyC') {
+            cycleCameraMode();
+        } else if (e.code === 'KeyT') {
+            cycleSkyPreset();
+        } else if (e.code === 'Digit1') { GAME.activeSlot = 0; renderGrenadeSlots(); }
+        else if (e.code === 'Digit2') { GAME.activeSlot = 1; renderGrenadeSlots(); }
+        else if (e.code === 'Digit3') { GAME.activeSlot = 2; renderGrenadeSlots(); }
+        else if (e.code === 'Digit4') { GAME.activeSlot = 3; renderGrenadeSlots(); }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'KeyE' || e.code === 'ShiftLeft') {
+            releaseWebSwing();
+        }
+    });
+
+    // ============================================================================
+    // 10. SIMULATION LOOP, RADAR & STEREOSCOPIC 3D RENDERING
+    // ============================================================================
+    const clock = new THREE.Clock();
+    const radarCanvas = document.getElementById('radar-canvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    function drawRadar() {
+        const w = radarCanvas.width;
+        const h = radarCanvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const scale = 0.14;
+
+        radarCtx.clearRect(0, 0, w, h);
+        radarCtx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+        radarCtx.lineWidth = 1;
+        radarCtx.beginPath();
+        radarCtx.arc(cx, cy, cx * 0.85, 0, Math.PI * 2);
+        radarCtx.stroke();
+
+        const cosY = Math.cos(player.yaw);
+        const sinY = Math.sin(player.yaw);
+
+        // Villains on Radar
+        villains.forEach(v => {
+            const dx = v.mesh.position.x - player.pos.x;
+            const dz = v.mesh.position.z - player.pos.z;
+            const rx = (dx * cosY - dz * sinY) * scale;
+            const ry = (dx * sinY + dz * cosY) * scale;
+            if (Math.hypot(rx, ry) < cx * 0.9) {
+                radarCtx.fillStyle = '#f43f5e';
+                radarCtx.beginPath();
+                radarCtx.arc(cx + rx, cy + ry, 3.2, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+        });
+
+        // Tech Beacons on Radar
+        techBeacons.forEach(b => {
+            const dx = b.mesh.position.x - player.pos.x;
+            const dz = b.mesh.position.z - player.pos.z;
+            const rx = (dx * cosY - dz * sinY) * scale;
+            const ry = (dx * sinY + dz * cosY) * scale;
+            if (Math.hypot(rx, ry) < cx * 0.9) {
+                radarCtx.fillStyle = '#facc15';
+                radarCtx.beginPath();
+                radarCtx.arc(cx + rx, cy + ry, 3.5, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+        });
+
+        // Peter Parker's House on Radar
+        const hdx = HOUSE.x - player.pos.x;
+        const hdz = HOUSE.z - player.pos.z;
+        const hrx = (hdx * cosY - hdz * sinY) * scale;
+        const hry = (hdx * sinY + hdz * cosY) * scale;
+        if (Math.hypot(hrx, hry) < cx * 0.9) {
+            radarCtx.fillStyle = '#34d399';
+            radarCtx.fillRect(cx + hrx - 4, cy + hry - 4, 8, 8);
+        }
+
+        // Helper NPCs on Radar
+        helperNPCs.forEach(h => {
+            const dx = h.mesh.position.x - player.pos.x;
+            const dz = h.mesh.position.z - player.pos.z;
+            const rx = (dx * cosY - dz * sinY) * scale;
+            const ry = (dx * sinY + dz * cosY) * scale;
+            if (Math.hypot(rx, ry) < cx * 0.9) {
+                radarCtx.fillStyle = '#7dd3fc';
+                radarCtx.beginPath();
+                radarCtx.arc(cx + rx, cy + ry, 2.6, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+        });
+
+        // Hinderer NPCs on Radar
+        hindererNPCs.forEach(h => {
+            const dx = h.mesh.position.x - player.pos.x;
+            const dz = h.mesh.position.z - player.pos.z;
+            const rx = (dx * cosY - dz * sinY) * scale;
+            const ry = (dx * sinY + dz * cosY) * scale;
+            if (Math.hypot(rx, ry) < cx * 0.9) {
+                radarCtx.fillStyle = '#fb923c';
+                radarCtx.beginPath();
+                radarCtx.arc(cx + rx, cy + ry, 2.6, 0, Math.PI * 2);
+                radarCtx.fill();
+            }
+        });
+
+        // Player Center Triangle
+        radarCtx.fillStyle = '#38bdf8';
+        radarCtx.beginPath();
+        radarCtx.moveTo(cx, cy - 5);
+        radarCtx.lineTo(cx - 4, cy + 4);
+        radarCtx.lineTo(cx + 4, cy + 4);
+        radarCtx.closePath();
+        radarCtx.fill();
+    }
+
+    function updateSimulation(dt) {
+        const t = clock.getElapsedTime();
+        if (player.shootCooldown > 0) player.shootCooldown -= dt;
+
+        // Keyboard Camera Turn
+        if (keys['ArrowLeft']) player.yaw += 2.1 * dt;
+        if (keys['ArrowRight']) player.yaw -= 2.1 * dt;
+        if (keys['ArrowUp']) player.pitch = Math.min(1.15, player.pitch + 1.5 * dt);
+        if (keys['ArrowDown']) player.pitch = Math.max(-1.25, player.pitch - 1.5 * dt);
+
+        // Movement Input Vector
+        const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+        const moveInput = new THREE.Vector3();
+
+        if (keys['KeyW']) moveInput.add(forward);
+        if (keys['KeyS']) moveInput.sub(forward);
+        if (keys['KeyD']) moveInput.add(right);
+        if (keys['KeyA']) moveInput.sub(right);
+
+        if (moveInput.lengthSq() > 0) {
+            player.navTarget = null;
+            navMarkerGroup.visible = false;
+            moveInput.normalize();
+        } else if (player.navTarget && player.navTimer > 0) {
+            player.navTimer -= dt;
+            const toNav = new THREE.Vector3(player.navTarget.x - player.pos.x, 0, player.navTarget.z - player.pos.z);
+            if (toNav.length() > 2.5) {
+                toNav.normalize();
+                moveInput.copy(toNav);
+                const targetYaw = Math.atan2(-toNav.x, -toNav.z);
+                let diff = targetYaw - player.yaw;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                player.yaw += diff * Math.min(1, 5.5 * dt);
+            } else {
+                player.navTarget = null;
+                navMarkerGroup.visible = false;
+            }
+        } else {
+            navMarkerGroup.visible = false;
+        }
+
+        // Gravity & Pendulum Web-Swing Physics
+        player.vel.y -= 38 * dt;
+        if (player.vel.y < 0) player.maxFallSpeed = Math.max(player.maxFallSpeed, Math.abs(player.vel.y));
+
+        if (player.isSwinging) {
+            const toAnchor = new THREE.Vector3().subVectors(player.swingAnchor, player.pos);
+            const dist = toAnchor.length();
+            if (dist > player.swingLength) {
+                const dir = toAnchor.normalize();
+                player.pos.copy(player.swingAnchor).addScaledVector(dir, -player.swingLength);
+                const radialVel = player.vel.dot(dir);
+                if (radialVel < 0) player.vel.addScaledVector(dir, -radialVel);
+                player.vel.addScaledVector(forward, 26 * dt);
+            }
+            const posArr = swingWebLine.geometry.attributes.position.array;
+            posArr[0] = player.pos.x;
+            posArr[1] = player.pos.y + 2.2;
+            posArr[2] = player.pos.z;
+            posArr[3] = player.swingAnchor.x;
+            posArr[4] = player.swingAnchor.y;
+            posArr[5] = player.swingAnchor.z;
+            swingWebLine.geometry.attributes.position.needsUpdate = true;
+        } else {
+            const accel = player.grounded ? 115 : 42;
+            player.vel.x += moveInput.x * accel * dt;
+            player.vel.z += moveInput.z * accel * dt;
+
+            const damping = player.grounded ? Math.pow(0.02, dt) : Math.pow(0.62, dt);
+            player.vel.x *= damping;
+            player.vel.z *= damping;
+        }
+
+        player.pos.addScaledVector(player.vel, dt);
+
+        // Building & House Wall Collisions (Doorway stays completely open!)
+        let landedOnRoof = false;
+        const pRad = 1.05;
+        const allColliders = buildings.concat(houseWallColliders);
+        for (let i = 0; i < allColliders.length; i++) {
+            const b = allColliders[i];
+            const dx = player.pos.x - b.x;
+            const dz = player.pos.z - b.z;
+            if (Math.abs(dx) < b.halfW + pRad && Math.abs(dz) < b.halfD + pRad) {
+                if (player.pos.y >= b.h - 2.2 && player.vel.y <= 0) {
+                    if (!player.grounded && player.maxFallSpeed > 34) {
+                        sfx.playHeroLanding();
+                        spawnShockwave(player.pos, 22, 0x38bdf8);
+                    }
+                    player.pos.y = b.h;
+                    player.vel.y = 0;
+                    player.grounded = true;
+                    player.maxFallSpeed = 0;
+                    landedOnRoof = true;
+                } else if (player.pos.y < b.h - 2.2) {
+                    const penX = (b.halfW + pRad) - Math.abs(dx);
+                    const penZ = (b.halfD + pRad) - Math.abs(dz);
+                    if (penX < penZ) {
+                        player.pos.x += dx > 0 ? penX : -penX;
+                    } else {
+                        player.pos.z += dz > 0 ? penZ : -penZ;
+                    }
+                    // Effortless Wall-Climb Upward Boost (outside house walls)
+                    if (b.h > 15 && (moveInput.lengthSq() > 0 || keys['Space'])) {
+                        player.vel.y = Math.max(player.vel.y, 24);
+                    }
+                }
+            }
+        }
+
+        // Welcome Toast when Walking Inside Peter Parker's House
+        const insideNow = isPlayerInsideHouse();
+        if (insideNow && !player.wasInsideHouse) {
+            showToast('🏠 피터 파커의 집(스파이더 하우스)에 들어왔습니다!');
+        }
+        player.wasInsideHouse = insideNow;
+
+        // Ground Collision with Immortal Superhero Landing
+        if (!landedOnRoof) {
+            if (player.pos.y <= 0) {
+                if (!player.grounded && player.maxFallSpeed > 34) {
+                    sfx.playHeroLanding();
+                    spawnShockwave(player.pos, 26, 0xf43f5e);
+                }
+                player.pos.y = 0;
+                player.vel.y = 0;
+                player.grounded = true;
+                player.maxFallSpeed = 0;
+            } else {
+                player.grounded = false;
+            }
+        }
+
+        // Keep within vast metropolis bounds
+        player.pos.x = THREE.MathUtils.clamp(player.pos.x, -CITY_RADIUS, CITY_RADIUS);
+        player.pos.z = THREE.MathUtils.clamp(player.pos.z, -CITY_RADIUS, CITY_RADIUS);
+
+        // Update Spider-Man Avatar & Animations
+        spideyGroup.position.copy(player.pos);
+        spideyGroup.rotation.y = player.yaw;
+
+        const horizSpeed = Math.hypot(player.vel.x, player.vel.z);
+        if (player.isSwinging) {
+            torso.rotation.x = -0.45;
+            rightArm.rotation.x = Math.PI * 0.92;
+            leftArm.rotation.x = 0.5;
+            leftLeg.rotation.x = 0.55;
+            rightLeg.rotation.x = -0.35;
+        } else if (!player.grounded) {
+            torso.rotation.x = -0.2;
+            rightArm.rotation.x = 1.1;
+            leftArm.rotation.x = 1.1;
+            leftLeg.rotation.x = 0.9;
+            rightLeg.rotation.x = 0.4;
+        } else if (horizSpeed > 1.5) {
+            const stride = Math.sin(t * 13) * Math.min(1, horizSpeed / 22) * 0.9;
+            torso.rotation.x = -0.12;
+            leftLeg.rotation.x = stride;
+            rightLeg.rotation.x = -stride;
+            leftArm.rotation.x = -stride * 0.8;
+            rightArm.rotation.x = stride * 0.8;
+        } else {
+            torso.rotation.x = 0;
+            leftLeg.rotation.x = 0;
+            rightLeg.rotation.x = 0;
+            leftArm.rotation.x = Math.sin(t * 2) * 0.05;
+            rightArm.rotation.x = -Math.sin(t * 2) * 0.05;
+        }
+        fpvRig.position.y = Math.sin(t * 10) * 0.025 * Math.min(1, horizSpeed / 20);
+
+        // Sun & shadow camera follow the player across the city
+        sunLight.position.set(player.pos.x + 180, 320, player.pos.z + 140);
+        sunLight.target.position.set(player.pos.x, 0, player.pos.z);
+
+        // Naver Street View Ground Arrows follow the player
+        const showArrows = player.grounded && !player.isSwinging;
+        streetViewGroup.visible = showArrows;
+        if (showArrows) {
+            streetViewArrows.forEach((arrow, i) => {
+                const a = player.yaw + arrow.userData.angle;
+                const d = arrow.userData.dist;
+                arrow.position.set(player.pos.x - Math.sin(a) * d, player.pos.y + 0.4, player.pos.z - Math.cos(a) * d);
+                arrow.rotation.y = a;
+                const pulse = 0.5 + Math.sin(t * 4 + i) * 0.2;
+                arrow.children[0].material.opacity = Math.min(1, pulse + 0.25);
+                arrow.children[1].material.opacity = pulse;
+            });
+        }
+        if (navMarkerGroup.visible) {
+            navRingOuter.rotation.z += dt * 2;
+            const s = 1 + Math.sin(t * 6) * 0.12;
+            navMarkerGroup.scale.set(s, 1, s);
+        }
+
+        // Swing anchor preview ring
+        anchorScanTimer -= dt;
+        if (anchorScanTimer <= 0) {
+            anchorScanTimer = 0.15;
+            cachedAnchor = player.isSwinging ? null : findBestSwingAnchor();
+        }
+        if (cachedAnchor && !player.isSwinging) {
+            candidateMarker.visible = true;
+            candidateMarker.position.copy(cachedAnchor);
+            candidateMarker.lookAt(camera.position);
+            candidateMarker.scale.setScalar(1 + Math.sin(t * 5) * 0.15);
+        } else {
+            candidateMarker.visible = false;
+        }
+
+        // House beacon glow
+        houseRoofRing.rotation.z += dt * 0.8;
+        houseSkyBeam.material.opacity = 0.11 + Math.sin(t * 2) * 0.04;
+        cloudGroup.rotation.y += dt * 0.004;
+
+        if (immortalHitCooldown > 0) immortalHitCooldown -= dt;
+
+        updateVillains(dt, t);
+        updateHelpers(dt);
+        updateHinderers(dt);
+        updateCitizens(dt, t);
+        updateCitizenThrows(dt);
+        updateWebProjectiles(dt);
+        updateGrenades(dt);
+        updateFields(dt);
+        updateShockwaves(dt);
+        updateBeacons(dt, t);
+        updateTrackerHUD(dt, horizSpeed);
+    }
+
+    // ============================================================================
+    // 11. WORLD ACTORS: VILLAINS, NPCs, PROJECTILES, GRENADES & BEACONS
+    // ============================================================================
+    let immortalHitCooldown = 0;
+    let anchorScanTimer = 0;
+    let cachedAnchor = null;
+    let hudTimer = 0;
+    const groundColliders = buildings.concat(houseWallColliders);
+
+    function pushOutOfBuildings(pos, rad) {
+        for (let i = 0; i < groundColliders.length; i++) {
+            const b = groundColliders[i];
+            const dx = pos.x - b.x;
+            const dz = pos.z - b.z;
+            const ox = b.halfW + rad - Math.abs(dx);
+            const oz = b.halfD + rad - Math.abs(dz);
+            if (ox > 0 && oz > 0 && pos.y < b.h) {
+                if (ox < oz) pos.x += dx > 0 ? ox : -ox;
+                else pos.z += dz > 0 ? oz : -oz;
+            }
+        }
+    }
+
+    function hitsBuilding(pos) {
+        for (let i = 0; i < buildings.length; i++) {
+            const b = buildings[i];
+            if (Math.abs(pos.x - b.x) < b.halfW && Math.abs(pos.z - b.z) < b.halfD && pos.y < b.h) return true;
+        }
+        return false;
+    }
+
+    function flashScreen() {
+        canvas.style.filter = 'brightness(2.2)';
+        setTimeout(() => { canvas.style.filter = 'none'; }, 140);
+    }
+
+    function updateVillains(dt, t) {
+        for (const v of villains) {
+            const m = v.mesh;
+            const bodyMat = m.children[0].material;
+            m.children[2].rotation.z += dt * 1.5;
+
+            if (v.hitFlash > 0) {
+                v.hitFlash -= dt;
+                bodyMat.emissive.setHex(0xffffff);
+                bodyMat.emissiveIntensity = 0.9;
+            } else if (v.frozenTimer > 0) {
+                bodyMat.emissive.setHex(0x67e8f9);
+                bodyMat.emissiveIntensity = 0.65;
+            } else {
+                bodyMat.emissive.setHex(v.accent);
+                bodyMat.emissiveIntensity = 0.22;
+            }
+
+            if (v.frozenTimer > 0) {
+                v.frozenTimer -= dt;
+                continue;
+            }
+
+            const dx = player.pos.x - m.position.x;
+            const dz = player.pos.z - m.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist < 150 && dist > 7) {
+                m.position.x += (dx / dist) * v.speed * 0.6 * dt;
+                m.position.z += (dz / dist) * v.speed * 0.6 * dt;
+                m.rotation.y = Math.atan2(dx, dz);
+            } else if (dist >= 150) {
+                v.phase += dt * 0.35;
+                const wx = Math.cos(v.phase);
+                const wz = Math.sin(v.phase);
+                m.position.x += wx * v.speed * 0.3 * dt;
+                m.position.z += wz * v.speed * 0.3 * dt;
+                m.rotation.y = Math.atan2(wx, wz);
+            }
+
+            if (v.flyHeight > 0) {
+                const targetY = dist < 45 ? Math.max(player.pos.y + 5, 6) : v.flyHeight;
+                const bob = Math.sin(t * 1.4 + v.phase) * 2.5;
+                m.position.y += (targetY + bob - m.position.y) * Math.min(1, dt * 1.5);
+            } else {
+                m.position.y = 0;
+                pushOutOfBuildings(m.position, 2.2);
+            }
+
+            m.position.x = THREE.MathUtils.clamp(m.position.x, -CITY_RADIUS, CITY_RADIUS);
+            m.position.z = THREE.MathUtils.clamp(m.position.z, -CITY_RADIUS, CITY_RADIUS);
+
+            // Immortal suit: villain attacks only knock Spider-Man back
+            if (immortalHitCooldown <= 0 && dist < 4.5 && dist > 0.01 && Math.abs(player.pos.y - m.position.y) < 5) {
+                immortalHitCooldown = 2.5;
+                player.vel.x += (dx / dist) * 18;
+                player.vel.z += (dz / dist) * 18;
+                player.vel.y = Math.max(player.vel.y, 12);
+                player.grounded = false;
+                spawnShockwave(player.pos, 10, 0xfacc15);
+                showToast(`🛡️ ${v.name}의 공격! 하지만 불사신 슈트라 피해 0!`);
+            }
+        }
+    }
+
+    const HELPER_TIPS = [
+        '추적기 화살표(왼쪽 위)를 따라가면 가장 가까운 악당이 있어!',
+        'E 키(또는 🕸️ 버튼)를 누르고 있으면 웹 스윙, 떼면 높이 날아올라!',
+        '연구소(TAB)에서 수류탄 코어를 바꿔 봐. 빙결 코어는 악당을 꽁꽁 얼려!',
+        'F 키로 바라보는 방향으로 거미줄을 쏘아 순식간에 날아갈 수 있어!',
+        '노란 빛기둥이 테크 부품 비콘이야. 레이더의 노란 점을 찾아봐!'
+    ];
+
+    function updateHelpers(dt) {
+        helperNPCs.forEach(h => {
+            h.angle += dt * 0.3;
+            h.mesh.position.x = h.homeX + Math.cos(h.angle) * 4;
+            h.mesh.position.z = h.homeZ + Math.sin(h.angle) * 4;
+            h.mesh.rotation.y = -h.angle;
+            h.mesh.children[2].rotation.z += dt;
+            if (h.cooldown > 0) h.cooldown -= dt;
+
+            const dx = player.pos.x - h.mesh.position.x;
+            const dz = player.pos.z - h.mesh.position.z;
+            if (Math.hypot(dx, dz) < 11 && player.pos.y < 8 && h.cooldown <= 0) {
+                h.cooldown = 25;
+                if (!h.gaveBeacon) {
+                    h.gaveBeacon = true;
+                    const p = h.mesh.position.clone().add(new THREE.Vector3(Math.cos(h.angle) * 14, 0, Math.sin(h.angle) * 14));
+                    spawnTechBeacon(p);
+                    sfx.playChime();
+                    showToast(`🤝 ${h.name}: 근처에 테크 부품 비콘을 놓아뒀어! (노란 빛기둥)`);
+                } else {
+                    showToast(`🤝 ${h.name}: ${HELPER_TIPS[Math.floor(Math.random() * HELPER_TIPS.length)]}`);
+                }
+            }
+        });
+    }
+
+    function updateHinderers(dt) {
+        hindererNPCs.forEach(h => {
+            if (h.cooldown > 0) h.cooldown -= dt;
+            h.phase += dt;
+            const m = h.mesh;
+            const dx = player.pos.x - m.position.x;
+            const dz = player.pos.z - m.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (h.isDrone) {
+                if (dist < 70 && dist > 12) {
+                    m.position.x += (dx / dist) * 9 * dt;
+                    m.position.z += (dz / dist) * 9 * dt;
+                }
+                const targetY = dist < 70 ? Math.max(0, player.pos.y * 0.7) : 0;
+                m.position.y += (targetY + Math.sin(h.phase * 2) * 0.6 - m.position.y) * Math.min(1, dt * 2);
+            } else {
+                if (dist < 40 && dist > 8) {
+                    m.position.x += (dx / dist) * 4 * dt;
+                    m.position.z += (dz / dist) * 4 * dt;
+                }
+                pushOutOfBuildings(m.position, 1);
+            }
+            if (dist > 0.01) m.rotation.y = Math.atan2(-dx, -dz);
+
+            if (dist < 14 && Math.abs(player.pos.y - m.position.y) < 10 && h.cooldown <= 0) {
+                h.cooldown = 10;
+                player.vel.multiplyScalar(0.45);
+                flashScreen();
+                showToast(h.isDrone
+                    ? `📸 ${h.name}: 플래시 세례! 눈이 부셔서 속도가 줄었어요`
+                    : `📢 ${h.name}: "스파이더맨은 위험인물이다!" 잔소리에 속도 감소`);
+            }
+        });
+    }
+
+    const throwGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+    const throwMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
+
+    function updateCitizens(dt, t) {
+        citizens.forEach(c => {
+            c.turnTimer -= dt;
+            if (c.turnTimer <= 0) {
+                c.turnTimer = 2 + Math.random() * 4;
+                c.dirAngle = Math.random() * Math.PI * 2;
+            }
+            const m = c.mesh;
+            m.position.x += Math.cos(c.dirAngle) * 3 * dt;
+            m.position.z += Math.sin(c.dirAngle) * 3 * dt;
+            m.rotation.y = -c.dirAngle - Math.PI / 2;
+            m.position.y = 0;
+            pushOutOfBuildings(m.position, 0.8);
+            if (Math.abs(m.position.x) > CITY_RADIUS - 5 || Math.abs(m.position.z) > CITY_RADIUS - 5) {
+                c.dirAngle += Math.PI;
+                m.position.x = THREE.MathUtils.clamp(m.position.x, -CITY_RADIUS + 5, CITY_RADIUS - 5);
+                m.position.z = THREE.MathUtils.clamp(m.position.z, -CITY_RADIUS + 5, CITY_RADIUS - 5);
+            }
+            m.position.y = Math.abs(Math.sin(t * 8 + c.dirAngle)) * 0.15;
+
+            // Brave New Yorkers throw things at nearby villains
+            if (c.throwCooldown > 0) {
+                c.throwCooldown -= dt;
+                return;
+            }
+            let target = null;
+            let best = 45;
+            for (const v of villains) {
+                const d = m.position.distanceTo(v.mesh.position);
+                if (d < best) { best = d; target = v; }
+            }
+            if (!target) {
+                c.throwCooldown = 1;
+                return;
+            }
+            c.throwCooldown = 3 + Math.random() * 3;
+            const rock = new THREE.Mesh(throwGeo, throwMat);
+            rock.position.copy(m.position).add(new THREE.Vector3(0, 2.6, 0));
+            scene.add(rock);
+            citizenThrows.push({ mesh: rock, target, life: 2.5 });
+        });
+    }
+
+    function updateCitizenThrows(dt) {
+        for (let i = citizenThrows.length - 1; i >= 0; i--) {
+            const th = citizenThrows[i];
+            th.life -= dt;
+            if (th.life <= 0 || !villains.includes(th.target)) {
+                scene.remove(th.mesh);
+                citizenThrows.splice(i, 1);
+                continue;
+            }
+            const to = th.target.mesh.position.clone().add(new THREE.Vector3(0, 2, 0)).sub(th.mesh.position);
+            if (to.length() < 2.2) {
+                th.target.hitFlash = 0.1;
+                spawnShockwave(th.mesh.position, 4, 0xfde68a);
+                damageVillain(th.target, 6);
+                scene.remove(th.mesh);
+                citizenThrows.splice(i, 1);
+                continue;
+            }
+            th.mesh.position.addScaledVector(to.normalize(), 38 * dt);
+            th.mesh.rotation.x += dt * 10;
+            th.mesh.rotation.y += dt * 7;
+        }
+    }
+
+    function updateWebProjectiles(dt) {
+        for (let i = webProjectiles.length - 1; i >= 0; i--) {
+            const p = webProjectiles[i];
+            p.life -= dt;
+            p.mesh.position.addScaledVector(p.vel, dt);
+            const pp = p.mesh.position;
+            let hit = false;
+            for (const v of villains) {
+                const c = v.mesh.position;
+                const dx = pp.x - c.x;
+                const dy = pp.y - (c.y + 2.2);
+                const dz = pp.z - c.z;
+                if (dx * dx + dy * dy + dz * dz < 3.6 * 3.6) {
+                    v.hitFlash = 0.12;
+                    spawnShockwave(pp, p.isUlt ? 8 : 5, p.isUlt ? 0xfacc15 : 0xffffff);
+                    damageVillain(v, p.damage);
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit && (pp.y < 0 || hitsBuilding(pp))) hit = true;
+            if (hit || p.life <= 0) {
+                scene.remove(p.mesh);
+                p.mesh.geometry.dispose();
+                p.mesh.material.dispose();
+                webProjectiles.splice(i, 1);
+            }
+        }
+    }
+
+    function updateGrenades(dt) {
+        for (let i = activeGrenades.length - 1; i >= 0; i--) {
+            const g = activeGrenades[i];
+            g.timer -= dt;
+            g.vel.y -= 30 * dt;
+            g.mesh.position.addScaledVector(g.vel, dt);
+            const hitGround = g.mesh.position.y <= 0.75;
+            if (hitGround) g.mesh.position.y = 0.75;
+            if (g.timer <= 0 || hitGround || hitsBuilding(g.mesh.position)) {
+                detonateWebGrenade(g.mesh.position.clone(), g.formula);
+                scene.remove(g.mesh);
+                g.mesh.geometry.dispose();
+                g.mesh.material.dispose();
+                activeGrenades.splice(i, 1);
+            }
+        }
+    }
+
+    const CORE_DPS = { gravity: 0.25, tesla: 0.55, cryo: 0.2, webtrap: 0.22, nova: 0.1 };
+
+    function updateFields(dt) {
+        for (let i = activeFields.length - 1; i >= 0; i--) {
+            const f = activeFields[i];
+            const F = f.formula;
+            f.life -= dt;
+
+            if (!f.burstDone) {
+                f.burstDone = true;
+                const burst = F.core === 'nova' ? F.power * 1.3 : F.power * 0.45;
+                villains.slice().forEach(v => {
+                    if (v.mesh.position.distanceTo(f.pos) < F.radius) {
+                        v.hitFlash = 0.15;
+                        damageVillain(v, burst);
+                    }
+                });
+            }
+
+            const dps = CORE_DPS[F.core] || 0.2;
+            villains.slice().forEach(v => {
+                const vp = v.mesh.position;
+                const d = vp.distanceTo(f.pos);
+                if (d > F.radius) return;
+                if (F.core === 'gravity' && d > 1.5) {
+                    vp.addScaledVector(new THREE.Vector3().subVectors(f.pos, vp).normalize(), Math.min(d, 22 * dt));
+                }
+                if (F.core === 'cryo') v.frozenTimer = Math.max(v.frozenTimer, 2.5);
+                if (F.core === 'webtrap') v.frozenTimer = Math.max(v.frozenTimer, 1.2);
+                if (F.core === 'tesla' && Math.random() < 0.3) v.hitFlash = 0.05;
+                damageVillain(v, F.power * dps * dt);
+            });
+
+            f.mesh.rotation.y += dt * (F.core === 'gravity' ? 2.5 : 0.6);
+            if (F.core === 'gravity') f.mesh.scale.setScalar(0.6 + 0.4 * Math.max(0, f.life / 4));
+            else if (F.core === 'nova') f.mesh.scale.setScalar(1 + (4 - f.life) * 0.08);
+            f.mesh.material.opacity = Math.max(0, f.life / 4) * 0.55;
+
+            if (f.life <= 0) {
+                scene.remove(f.mesh);
+                f.mesh.geometry.dispose();
+                f.mesh.material.dispose();
+                activeFields.splice(i, 1);
+            }
+        }
+    }
+
+    function updateShockwaves(dt) {
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const s = shockwaves[i];
+            s.age += dt;
+            const k = Math.min(1, s.age / s.maxAge);
+            s.mesh.scale.setScalar(1 + k * s.maxScale);
+            s.mesh.material.opacity = 0.9 * (1 - k);
+            if (k >= 1) {
+                scene.remove(s.mesh);
+                s.mesh.geometry.dispose();
+                s.mesh.material.dispose();
+                shockwaves.splice(i, 1);
+            }
+        }
+    }
+
+    function updateBeacons(dt, t) {
+        for (let i = techBeacons.length - 1; i >= 0; i--) {
+            const b = techBeacons[i];
+            b.crystal.rotation.y += dt * 2;
+            b.crystal.position.y = 3 + Math.sin(t * 3 + i) * 0.6;
+            const dx = player.pos.x - b.mesh.position.x;
+            const dz = player.pos.z - b.mesh.position.z;
+            if (dx * dx + dz * dz < 49 && player.pos.y < 45) {
+                scene.remove(b.mesh);
+                techBeacons.splice(i, 1);
+                GAME.techParts += 1;
+                sfx.playChime();
+                spawnShockwave(b.mesh.position, 14, 0xfacc15);
+                if (GAME.webGunCrafted) {
+                    showToast('🔩 테크 부품 획득! (궁극의 거미줄총은 이미 완성)');
+                } else if (GAME.techParts < GAME.requiredParts) {
+                    showToast(`🔩 테크 부품 획득! (${GAME.techParts} / ${GAME.requiredParts})`);
+                }
+                updateMissionHUD();
+            }
+        }
+        if (techBeacons.length < 4) spawnTechBeacon();
+    }
+
+    const trackerName = document.getElementById('tracker-villain-name');
+    const trackerDist = document.getElementById('tracker-villain-dist');
+    const trackerArrow = document.getElementById('tracker-arrow');
+    const hudSpeed = document.getElementById('hud-speed');
+    const hudAltitude = document.getElementById('hud-altitude');
+
+    function updateTrackerHUD(dt, horizSpeed) {
+        let nearest = null;
+        let nd = Infinity;
+        for (const v of villains) {
+            const d = Math.hypot(v.mesh.position.x - player.pos.x, v.mesh.position.z - player.pos.z);
+            if (d < nd) { nd = d; nearest = v; }
+        }
+        if (nearest) {
+            const dx = nearest.mesh.position.x - player.pos.x;
+            const dz = nearest.mesh.position.z - player.pos.z;
+            const sinY = Math.sin(player.yaw);
+            const cosY = Math.cos(player.yaw);
+            const f = -dx * sinY - dz * cosY;
+            const r = dx * cosY - dz * sinY;
+            trackerArrow.style.transform = `rotate(${Math.atan2(r, f) * 180 / Math.PI}deg)`;
+        }
+
+        hudTimer -= dt;
+        if (hudTimer > 0) return;
+        hudTimer = 0.12;
+        hudSpeed.textContent = `${Math.round(Math.hypot(horizSpeed, player.vel.y) * 3.6)} km/h`;
+        hudAltitude.textContent = `${Math.round(player.pos.y)} m`;
+        if (nearest) {
+            trackerName.textContent = nearest.name;
+            const hpPct = Math.max(0, Math.round((nearest.hp / nearest.maxHp) * 100));
+            trackerDist.textContent = `${Math.round(nd)} m · HP ${hpPct}%`;
+        } else {
+            trackerName.textContent = '탐색 중...';
+            trackerDist.textContent = '거리 계산 중';
+        }
+    }
+
+    // ============================================================================
+    // 12. CAMERA RIG (3RD PERSON / 1ST PERSON POV / RED-CYAN ANAGLYPH 3D)
+    // ============================================================================
+    const camTargetPos = new THREE.Vector3();
+    const camLook = new THREE.Vector3();
+    let camInitialized = false;
+
+    function updateCamera(dt) {
+        const lookDir = new THREE.Vector3(
+            -Math.sin(player.yaw) * Math.cos(player.pitch),
+            Math.sin(player.pitch),
+            -Math.cos(player.yaw) * Math.cos(player.pitch)
+        );
+
+        if (GAME.cameraMode === 1) {
+            camera.position.set(player.pos.x, player.pos.y + 3.0, player.pos.z);
+            camera.rotation.order = 'YXZ';
+            camera.rotation.set(player.pitch, player.yaw, 0);
+            camInitialized = false;
+            return;
+        }
+
+        const inside = isPlayerInsideHouse();
+        const dist = inside ? 5 : (player.isSwinging ? 13 : 10);
+        const headPos = player.pos.clone().add(new THREE.Vector3(0, 2.8, 0));
+        camTargetPos.copy(headPos).addScaledVector(lookDir, -dist);
+        camTargetPos.y += inside ? 1.2 : 2.2;
+        if (camTargetPos.y < 0.8) camTargetPos.y = 0.8;
+        if (inside) {
+            camTargetPos.y = Math.min(camTargetPos.y, HOUSE.height - 1);
+            camTargetPos.x = THREE.MathUtils.clamp(camTargetPos.x, HOUSE.x - halfW + 1.2, HOUSE.x + halfW - 1.2);
+            camTargetPos.z = THREE.MathUtils.clamp(camTargetPos.z, HOUSE.z - halfD + 1.2, HOUSE.z + halfD + 6);
+        }
+
+        if (!camInitialized) {
+            camera.position.copy(camTargetPos);
+            camInitialized = true;
+        } else {
+            camera.position.lerp(camTargetPos, 1 - Math.pow(0.0005, dt));
+        }
+        camLook.copy(headPos).addScaledVector(lookDir, 12);
+        camera.lookAt(camLook);
+    }
+
+    // Red-Cyan Anaglyph Stereo Renderer
+    const stereoCam = new THREE.StereoCamera();
+    stereoCam.eyeSep = 0.4;
+    const rtParams = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
+    const anaglyphRT_L = new THREE.WebGLRenderTarget(2, 2, rtParams);
+    const anaglyphRT_R = new THREE.WebGLRenderTarget(2, 2, rtParams);
+    const anaglyphScene = new THREE.Scene();
+    const anaglyphCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const anaglyphQuad = new THREE.Mesh(
+        new THREE.PlaneGeometry(2, 2),
+        new THREE.ShaderMaterial({
+            uniforms: {
+                mapLeft: { value: anaglyphRT_L.texture },
+                mapRight: { value: anaglyphRT_R.texture }
+            },
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = vec4(position.xy, 0.0, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform sampler2D mapLeft;
+                uniform sampler2D mapRight;
+                varying vec2 vUv;
+                void main() {
+                    vec4 l = texture2D(mapLeft, vUv);
+                    vec4 r = texture2D(mapRight, vUv);
+                    float lum = dot(l.rgb, vec3(0.299, 0.587, 0.114));
+                    gl_FragColor = vec4(mix(l.r, lum, 0.35), r.g, r.b, 1.0);
+                }
+            `,
+            depthTest: false,
+            depthWrite: false
+        })
+    );
+    anaglyphQuad.frustumCulled = false;
+    anaglyphScene.add(anaglyphQuad);
+
+    function resizeAnaglyphTargets() {
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+        anaglyphRT_L.setSize(size.x, size.y);
+        anaglyphRT_R.setSize(size.x, size.y);
+    }
+    resizeAnaglyphTargets();
+
+    function renderFrame() {
+        if (GAME.cameraMode === 2) {
+            camera.updateMatrixWorld();
+            stereoCam.update(camera);
+            renderer.setRenderTarget(anaglyphRT_L);
+            renderer.clear();
+            renderer.render(scene, stereoCam.cameraL);
+            renderer.setRenderTarget(anaglyphRT_R);
+            renderer.clear();
+            renderer.render(scene, stereoCam.cameraR);
+            renderer.setRenderTarget(null);
+            renderer.render(anaglyphScene, anaglyphCam);
+        } else {
+            renderer.setRenderTarget(null);
+            renderer.render(scene, camera);
+        }
+    }
+
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeAnaglyphTargets();
+    });
+
+    // ============================================================================
+    // 13. BOOT & MAIN LOOP
+    // ============================================================================
+    scene.add(sunLight.target);
+    spideyGroup.position.copy(player.pos);
+    streetViewGroup.visible = false;
+    updateMissionHUD();
+    renderGrenadeSlots();
+    renderLabUI();
+
+    let lastFrameTime = performance.now();
+    function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        if (GAME.started && !GAME.isLabOpen && !GAME.isEndingOpen) {
+            updateSimulation(dt);
+        } else if (!GAME.started) {
+            player.yaw += dt * 0.08;
+        }
+        updateCamera(dt);
+        drawRadar();
+        renderFrame();
+    }
+    animate();
+    </script>
+</body>
+</html>
